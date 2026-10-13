@@ -18,7 +18,7 @@
 #include "secrets.h"
 #include "pelyr_ca.h"
 
-// VesselDisplay 0.2.0: bildklocka och Pelyr HTTPS.
+// VesselDisplay 0.2.1: bildklocka och Pelyr HTTPS.
 BBEPAPER display;
 static uint8_t* screenBuffer=nullptr;
 constexpr uint32_t FETCH_MS=60000;
@@ -402,7 +402,7 @@ static bool attributionLines(const String& text,String* lines)
             int space=remaining.indexOf(' ',consumed);
             int end=space<0 ? remaining.length() : space;
             String candidate=remaining.substring(0,end);
-            if(candidate.length()>70 || textWidth(candidate)>756)break;
+            if(candidate.length()>70 || textWidth(candidate)>1596)break;
             part=candidate;consumed=space<0?end:space+1;
         }
         if(!part.length() && remaining.length())return false;
@@ -411,6 +411,43 @@ static bool attributionLines(const String& text,String* lines)
         if(!remaining.length()){if(row==0)lines[1]="";return true;}
     }
     return remaining.length()==0;
+}
+
+// Rita först originaltypsnittet i en liten arbetsyta och skala exakt 1:2.
+// Beskär till verkliga textpixlar så att höger- och nederkant saknar marginal.
+static bool drawAttribution(const String* lines)
+{
+    constexpr int W=1600,H=64,STRIDE=W/8;
+    uint8_t* pixels=(uint8_t*)malloc(STRIDE*H);
+    if(!pixels)return false;
+    BBEPAPER canvas;
+    canvas.createVirtual(W,H,0);canvas.setBuffer(pixels);
+    canvas.setFont(Roboto_Black_10);canvas.setTextColor(BBEP_BLACK,BBEP_WHITE);
+    int bottom=480;
+    for(int row=1;row>=0;row--){
+        if(!lines[row].length())continue;
+        canvas.fillScreen(BBEP_WHITE);canvas.setCursor(2,32);canvas.print(lines[row]);
+        int left=W,right=-1,top=H,last=-1;
+        for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+            if(!(pixels[y*STRIDE+x/8]&(0x80>>(x%8)))){
+                if(x<left)left=x;if(x>right)right=x;
+                if(y<top)top=y;if(y>last)last=y;
+            }
+        }
+        if(right<left)continue;
+        int width=(right-left+2)/2,height=(last-top+2)/2;
+        if(width>800 || bottom-height<430){free(pixels);return false;}
+        for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+            int black=0;
+            for(int dy=0;dy<2;dy++)for(int dx=0;dx<2;dx++){
+                int sx=left+x*2+dx,sy=top+y*2+dy;
+                if(sx<=right && sy<=last && !(pixels[sy*STRIDE+sx/8]&(0x80>>(sx%8))))black++;
+            }
+            display.drawPixel(800-width+x,bottom-height+y,3-(black*3+2)/4);
+        }
+        bottom-=height+2;
+    }
+    free(pixels);return true;
 }
 
 static void statusIcon(int x,int y,bool timeError)
@@ -503,8 +540,11 @@ void setup()
         }
         if(count>2)line(String(count-2)+" ytterligare fartyg",20,378,756,Roboto_Black_10);
         line(trustedTime?timePhrase(shown):"Displayen vet inte vad klockan är.",20,414,756);
-        line(footer[0],20,444,756,Roboto_Black_10);
-        if(footer[1].length())line(footer[1],20,470,756,Roboto_Black_10);
+        if(!drawAttribution(footer)){
+            dataOk=false;
+            if(trustedTime)drawSwedishClock(display,shown);
+            else{display.fillScreen(BBEP_GRAY3);line("Displayen vet inte vad klockan är.",30,240,740);}
+        }
     }else if(trustedTime)drawSwedishClock(display,shown);
     else{display.fillScreen(BBEP_GRAY3);line("Displayen vet inte vad klockan är.",30,240,740);}
     if(!dataOk)statusIcon(12,12,false);

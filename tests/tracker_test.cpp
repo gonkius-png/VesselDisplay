@@ -7,6 +7,11 @@ int main(){
  int a=updateShipPosition(s,id,DISPLAY_LAT,DISPLAY_LON,1000);assert(a>=0);
  assert(selectShips(s,1000,sel)==1);
  s[a].speed=0;s[a].navStatus=0;assert(selectShips(s,1000,sel)==1);
+ strcpy(s[a].name,"SVEA");assert(selectShips(s,1000,sel)==0);
+ strcpy(s[a].name," svea ");assert(selectShips(s,1000,sel)==0);
+ strcpy(s[a].name,"SVEABORG");assert(selectShips(s,1000,sel)==1);
+ strcpy(s[a].name,"S");assert(selectShips(s,1000,sel)==1);
+ s[a].name[0]=0;
  s[a].navStatus=1;assert(selectShips(s,1000,sel)==0);
  updateShipPosition(s,id+1,DISPLAY_LAT+.01,DISPLAY_LON,1000);
  updateShipPosition(s,id+2,DISPLAY_LAT+.02,DISPLAY_LON,1000);

@@ -18,7 +18,9 @@ Lösningen har två visningslägen: klockläge och fartygsläge. Den ska även h
 
 Klockläget är standard när inget fartyg är aktuellt för visning. Fartygsläget används när minst ett fartyg med tillgängliga AIS-data finns inom den konfigurerade radien och inte har passerat tidsgränsen för visning.
 
-Alla AIS-fartyg inom radien omfattas, oavsett fartygstyp eller synlighet från fönstret, med undantag för fartyg vars senaste kända AIS-navigationsstatus är ”ankrat” (kod 1). Dessa ska aldrig visas och ska inte räknas bland ytterligare fartyg. Noll knop innebär inte i sig att ett fartyg är ankrat. Okänd navigationsstatus utesluter inte ett fartyg. När en ny status inte längre anger ankrat kan fartyget visas igen, om övriga villkor är uppfyllda. Vistelsetiden nollställs inte av statusbytet.
+Fartyg vars namn är ”SVEA” ska aldrig visas eller räknas bland ytterligare fartyg. Hela namnet matchas utan hänsyn till stora/små bokstäver och omgivande mellanslag; ”SVEABORG” omfattas inte av undantaget.
+
+Alla övriga AIS-fartyg inom radien omfattas, oavsett fartygstyp eller synlighet från fönstret, med undantag för fartyg vars senaste kända AIS-navigationsstatus är ”ankrat” (kod 1). Dessa ska aldrig visas och ska inte räknas bland ytterligare fartyg. Noll knop innebär inte i sig att ett fartyg är ankrat. Okänd navigationsstatus utesluter inte ett fartyg. När en ny status inte längre anger ankrat kan fartyget visas igen, om övriga villkor är uppfyllda. Vistelsetiden nollställs inte av statusbytet.
 
 Ingen ytterligare geografisk avgränsning till Bråviken ska göras. Standardradien ändras till 4 km från positionen 58.638306, 16.630469, angiven av användaren. Radien avser en cirkel. Datakällans hämtningsrektangel får vara större för att fånga positioner efter utträde; den bestämmer inte vilka fartyg som visas. Det tidigare konfigurationsintervallet 5–10 km tas bort. Tillåtna alternativa radier för framtida lokal konfigurering återstår att fastställa.
 
@@ -99,7 +101,7 @@ Avgångs- och ankomsttider visas i svensk lokal tid med datum och numerisk tid i
 
 Tiden visas i svensk klartext på en rad längst ner, med samma försprång som i klockläget. Texten är mindre än i klockläget men ska fortfarande vara läsbar på avsett avstånd. Noteringen om ytterligare fartyg ska inte krocka med tidsraden.
 
-Klockraden och källangivelsen har egna utrymmen längst ner. Källangivelsen hämtas från datakällans aktuella källregister och visas i liten men läsbar text för alla källor som ingår i de visade uppgifterna. Den får brytas på flera rader men inte kapas så att attribution saknas. Den källangivelse som erhölls i användarens Pelyr-test var ”AIS data from Pelyr (pelyr.com), Pelyr Data Licence 1.2”.
+Klockraden och källangivelsen har egna utrymmen längst ner. Källangivelsen hämtas från datakällans aktuella källregister och visas för alla källor som ingår i de visade uppgifterna. Textens bredd och höjd ska vara hälften av version 0.2.0 (Roboto Black 10 skalat 1:2 med fyra gråtoner). Texten högerställs allra längst ner till höger, utan marginal mot högerkant eller nederkant. Den får brytas på flera rader men inte kapas så att attribution saknas. Den källangivelse som erhölls i användarens Pelyr-test var ”AIS data from Pelyr (pelyr.com), Pelyr Data Licence 1.2”.
 
 ## 5. Uppdateringsschema
 
@@ -214,6 +216,9 @@ Kriterierna nedan beskriver den fullständiga lösningens verifiering. Delar av 
 | A25 | Hämta Pelyr-snapshot och källregister. | Uppgifter hämtas utan strömlyssning, sparade uppgifter används enligt avsnitt 3, och alla tillämpliga källangivelser visas. |
 | A26 | Visa ett och två fartyg med å, ä, ö, långa namn, många eller få uppgifter samt samtliga felindikatorer. | Inga rader överlappar, namn kapas med ellips, okända rader saknas, footer har eget utrymme och statusindikatorer ligger helt innanför skärmen. |
 
+| A27 | Tillför SVEA, svea med omgivande mellanslag, och SVEABORG. | SVEA visas eller räknas aldrig; SVEABORG omfattas av vanliga urvalsregler. |
+| A28 | Visa källangivelsen. | Texten är skalad 1:2 jämfört med 0.2.0, komplett och placerad utan marginal längst ner till höger. |
+
 ## 11. Öppna frågor och teknisk verifiering
 
 - Positionen är nu angiven av användaren. Verifiera radie och avståndsberäkning mot denna position och faktisk trafik.
@@ -229,3 +234,4 @@ Kriterierna nedan beskriver den fullständiga lösningens verifiering. Delar av 
 ### Bildbaserat klockläge: återstående verifiering
 
 - Verifiera rätt fyrgråtonsprofil på användarens TRMNL OG (2-bit), kontrast, uppdateringstid, minnesmarginal och batteriförbrukning. Datorverifierade bildfiler och bildkod ersätter inte hårdvarutest.
+

@@ -68,6 +68,20 @@ static int updateShipPosition(Ship* ships,uint32_t mmsi,double lat,double lon,ui
     return index;
 }
 
+static bool excludedShipName(const char* name)
+{
+    // Matcha hela namnet, oavsett gemener och omgivande AIS-mellanslag.
+    while (*name==' ') name++;
+    const char* blocked="SVEA";
+    for(int i=0;i<4;i++) {
+        char c=*name++;
+        if(c>='a' && c<='z')c-=32;
+        if(c!=blocked[i])return false;
+    }
+    while(*name==' ')name++;
+    return *name==0;
+}
+
 static int selectShips(const Ship* ships,uint64_t now,int* selected)
 {
     selected[0]=selected[1]=-1;
@@ -75,7 +89,7 @@ static int selectShips(const Ship* ships,uint64_t now,int* selected)
     int count=0;
     for (int i=0;i<MAX_SHIPS;i++) {
         const Ship& s=ships[i];
-        if (!s.mmsi || s.navStatus==1 || now-s.arrived>SHIP_LIMIT_MS) continue;
+        if (!s.mmsi || s.navStatus==1 || excludedShipName(s.name) || now-s.arrived>SHIP_LIMIT_MS) continue;
         double d=shipDistance(s.lat,s.lon);
         if (d>RADIUS_KM) continue;
         count++;
