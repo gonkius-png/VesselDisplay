@@ -126,7 +126,7 @@ Alla svenska tider följer `Europe/Stockholm` med automatisk växling mellan som
 
 Strömförbrukningen ska hållas så låg som möjligt. Målet är så lång batteritid som möjligt; en månads drift på en laddning är acceptabelt. Batteritiden måste verifieras på faktisk hårdvara.
 
-Den sammanlagda tidsgränsen för anslutning och datahämtning vid ett uppvaknande ska vara konfigurerbar med 30 sekunder som standard. När gränsen nås avbryts försöket, relevanta reservbeteenden tillämpas och displayen återgår till dvala efter eventuell skärmuppdatering.
+Den sammanlagda tidsgränsen för anslutning och datahämtning vid ett uppvaknande ska vara konfigurerbar med 60 sekunder som standard. När gränsen nås avbryts försöket, relevanta reservbeteenden tillämpas och displayen återgår till dvala efter eventuell skärmuppdatering.
 
 ## 7. Fel och statusindikering
 
@@ -161,7 +161,7 @@ Om hårdvaran medger det ska displayen skapa ett eget Wi-Fi-nätverk med en loka
 | Nattintervall | 15 minuter; minst fem minuter |
 | Försprång för skärmuppdatering | En minut |
 | NTP-server | pool.ntp.org |
-| Tidsgräns för anslutning och datahämtning | 30 sekunder |
+| Tidsgräns för anslutning och datahämtning | 60 sekunder |
 
 Alla dessa inställningar ska sparas beständigt och finnas kvar efter omstart, urladdat batteri och programvaruuppdatering via USB.
 
@@ -188,7 +188,7 @@ Kriterierna nedan beskriver framtida verifiering; inga implementerings- eller h�
 | A11 | Bryt NTP efter lyckad synkronisering och testa även kallstart utan NTP. | RC-reservtid och symbol används i första fallet; text om okänd tid och femminutersintervall i andra. AIS-bevakning fortsätter när den fungerar. |
 | A12 | Justera NTP-tiden medan ett fartyg bevakas. | Vistelsetiden påverkas inte av kalenderklockans justering eller visningens försprång. |
 | A13 | Bryt internet eller AIS-hämtning och återställ anslutningen. | Klockläge med felsymbol; nytt försök varje uppdatering; symbolen försvinner när hämtning fungerar. |
-| A14 | Överskrid tidsgränsen för anslutning och datahämtning. | Försöket avbryts, reservbeteendet används och displayen återgår till dvala. Standardgränsen är 30 sekunder. |
+| A14 | Överskrid tidsgränsen för anslutning och datahämtning. | Försöket avbryts, reservbeteendet används och displayen återgår till dvala. Standardgränsen är 60 sekunder. |
 | A15 | Kontrollera sommar- och vintertid samt fartygens tidsformat. | Europe/Stockholm används; fartygstider visas med datum och numeriskt 24-timmarsformat. |
 | A16 | Sänk batterinivån under 10 procent i båda lägena. | Batterivarningssymbol visas. |
 | A17 | Konfigurera, starta om och uppdatera programvaran via USB. | Inställningarna behålls; RC-kalibrering och fartygstillstånd behöver inte överleva omstart. |
