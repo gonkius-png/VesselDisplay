@@ -38,13 +38,24 @@ Senaste positioner och upptäcktstidpunkter ska behållas mellan uppvaknanden ur
 
 ### 4.1 Gemensamt
 
-Displayen används liggande med svart text på vit bakgrund. All text ska vara stor och lättläst. Läsbarhet prioriteras framför att visa alla uppgifter.
+Displayen används liggande. Fartygsläget använder svart text på vit bakgrund. Klocklägets bilder får använda fyra gråtoner: svart, mörkgrått, ljusgrått och vitt. All text och bildtext ska vara stor och lättläst. Läsbarhet prioriteras framför att visa alla uppgifter.
 
 Målet är att klockan ska kunna läsas på fyra meters avstånd och fartygsinformationen på tre meters avstånd. Detta ska utvärderas på den faktiska displayen, både med ett och två fartyg.
 
 ### 4.2 Klockläge
 
-Tiden visas i klartext på svenska i 12-timmarsformat, utan datum. Texten centreras horisontellt och vertikalt och får delas upp på flera rader för att behålla stora bokstäver.
+Tiden visas grafiskt som svensk text i 12-timmarsformat, utan datum. Klockläget byggs av två färdiga rasterbilder; programmet ritar inte bokstäver eller väljer typsnitt för klocktexten.
+
+- Överbilden är 800 × 200 pixlar och placeras vid x=0, y=0. Den innehåller hela tidsuttrycket förutom timmen, exempelvis ”Fem över halv” eller ”Klockan är”.
+- Underbilden är 800 × 280 pixlar och placeras vid x=0, y=200. Den innehåller enbart timordet samt avslutande punkt, exempelvis ”sju.”.
+- Tillsammans fyller bilderna 800 × 480 pixlar. Ingen skalning eller beskärning sker på displayen.
+- 24 bilder används: 12 överbilder för minuterna 00, 05, 10, 15, 20, 25, 30, 35, 40, 45, 50 och 55, samt 12 timbilder för ett till tolv.
+- Överbilderna innehåller i denna ordning: ”Klockan är”, ”Fem över”, ”Tio över”, ”Kvart över”, ”Tjugo över”, ”Fem i halv”, ”Halv”, ”Fem över halv”, ”Tjugo i”, ”Kvart i”, ”Tio i”, ”Fem i”.
+- Minuterna 00–20 använder aktuell timme; minuterna 25–55 använder nästa timme. Timmen visas i 12-timmarsform.
+- Meningen börjar med versal och slutar med punkt. Bildtexten görs stor och centreras inom respektive bild; radindelning bestäms i bildoriginalet.
+- Användaren skapar bildoriginal i Photoshop. Fyra gråtoner ska kunna användas. För utbyte används standard-BMP med 4 bitar per pixel och fyra palettfärger, eller indexerad PNG med 2 bitar per pixel. Vanlig standard-BMP har inte ett 2-bitarsläge. Prototypnivåerna är RGB 0, 85, 170 och 255; skärmens faktiska återgivning ska verifieras.
+- Bilderna omvandlas på datorn till komprimerade data med 2 bitar per pixel och inkluderas i programvaran. Byte av bilder sker genom konvertering, ombyggnad och USB-installation. Ingen separat server eller bildhämtning under drift behövs. Sparade inställningar ska bevaras som vid andra USB-uppdateringar.
+- Fel- och batterisymboler får överlagras på klockbilden enligt avsnitt 7. Bildmetoden gäller klockläget; fartygslägets mindre tidsrad får fortsätta att ritas som vanlig text.
 
 | Tidpunkt | Text |
 | --- | --- |
@@ -184,6 +195,9 @@ Kriterierna nedan beskriver framtida verifiering; inga implementerings- eller h�
 | A18 | Testa första uppstart, sparande, inaktivitet och återställning i konfigurationsläget. | Första uppstart öppnar konfigurering; nätverket stängs efter sparande eller fem minuters inaktivitet; återställning kräver bekräftelse och raderar anslutningsuppgifter. |
 | A19 | Läs displayen på fyra respektive tre meters avstånd. | Klockan och fartygsinformationen bedöms mot läsbarhetsmålen, även med två fartyg och tidsrad. |
 | A20 | Mät batteritid vid dokumenterade driftförhållanden. | Minst en månads drift på en laddning är acceptabelt; längre batteritid eftersträvas. |
+| A21 | Visa samtliga 144 kombinationer av femminutersuttryck och timme. | Rätt överbild och timbild väljs, inklusive byte till nästa timme från minut 25 och runt tolv; inledande versal och avslutande punkt finns i bildtexten. |
+| A22 | Visa bilder med fyra gråtoner. | Överbilden är 800 × 200 och underbilden 800 × 280; bilderna fyller skärmen utan skalning eller beskärning, och gråtonerna bedöms på faktisk hårdvara. |
+| A23 | Ersätt en bild, konvertera, bygg om och installera via USB. | Den nya bilden visas och sparade inställningar finns kvar; bilderna kräver ingen extern tjänst under drift. |
 
 ## 11. Öppna frågor och teknisk verifiering
 
@@ -196,3 +210,7 @@ Kriterierna nedan beskriver framtida verifiering; inga implementerings- eller h�
 - Fastställ hur mycket tidigare displayen behöver vakna för nätverksanslutning och datahämtning samt hur RC-kalibreringen mäts i praktiken.
 - Verifiera att prioriterade fartygsuppgifter och tidsraden ryms med läsbar text, särskilt med två fartyg. Detaljerad prioritering om inte ens dessa uppgifter ryms är ännu inte beslutad.
 - Fastställ testförhållanden för batteritid och läsbarhet och verifiera målen på faktisk hårdvara.
+
+### Bildbaserat klockläge: återstående verifiering
+
+- Verifiera rätt fyrgråtonsprofil på användarens TRMNL OG (2-bit), kontrast, uppdateringstid, minnesmarginal och batteriförbrukning. Datorverifierade bildfiler och bildkod ersätter inte hårdvarutest.
