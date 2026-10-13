@@ -234,7 +234,7 @@ static String clip(String text,int width)
 static void textLine(String text,int x,int y,int width,bool large=false)
 {
     if (large) display.setFont(Roboto_Black_32);
-    else display.setFont(FONT_16x16);
+    else display.setFont(Roboto_Black_32);
     display.setTextColor(BBEP_GRAY0,BBEP_GRAY3);
     String fitted=clip(text,width);
     display.setCursor(x,y);
