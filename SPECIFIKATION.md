@@ -1,6 +1,6 @@
 # Specifikation för VesselDisplay
 
-Status: Utkast baserat på användarens beslut. Tekniska förutsättningar återstår att verifiera.
+Status: Uppdaterat utkast 13 oktober 2026, baserat på användarens beslut och genomförda prototyptester. Den nya Pelyr-versionens fullständiga funktion och återstående hårdvarukrav behöver verifieras.
 
 ## 1. Syfte och målgrupp
 
@@ -18,11 +18,13 @@ Lösningen har två visningslägen: klockläge och fartygsläge. Den ska även h
 
 Klockläget är standard när inget fartyg är aktuellt för visning. Fartygsläget används när minst ett fartyg med tillgängliga AIS-data finns inom den konfigurerade radien och inte har passerat tidsgränsen för visning.
 
-Alla AIS-fartyg inom radien omfattas, oavsett fartygstyp eller synlighet från fönstret. Ingen ytterligare geografisk avgränsning till Bråviken ska göras. Standardradien är 10 km och ska kunna ändras mellan 5 och 10 km.
+Alla AIS-fartyg inom radien omfattas, oavsett fartygstyp eller synlighet från fönstret, med undantag för fartyg vars senaste kända AIS-navigationsstatus är ”ankrat” (kod 1). Dessa ska aldrig visas och ska inte räknas bland ytterligare fartyg. Noll knop innebär inte i sig att ett fartyg är ankrat. Okänd navigationsstatus utesluter inte ett fartyg. När en ny status inte längre anger ankrat kan fartyget visas igen, om övriga villkor är uppfyllda. Vistelsetiden nollställs inte av statusbytet.
+
+Ingen ytterligare geografisk avgränsning till Bråviken ska göras. Standardradien ändras till 4 km från positionen 58.638306, 16.630469, angiven av användaren. Radien avser en cirkel. Datakällans hämtningsrektangel får vara större för att fånga positioner efter utträde; den bestämmer inte vilka fartyg som visas. Det tidigare konfigurationsintervallet 5–10 km tas bort. Tillåtna alternativa radier för framtida lokal konfigurering återstår att fastställa.
 
 ### 3.2 Flera fartyg
 
-Högst två fartyg visas med detaljer samtidigt. De två närmaste bland de fartyg som är aktuella för visning prioriteras. Om fler återstår visas en liten notering längst ner med antalet utöver de två som visas, exempelvis ”3 ytterligare fartyg”. Fartyg som dolts på grund av tidsgränsen räknas inte med i noteringen.
+Högst två fartyg visas med detaljer samtidigt. De två närmaste bland de fartyg som är aktuella för visning prioriteras. Det närmaste visas till vänster och det näst närmaste till höger. Detta gäller även när fler än två fartyg finns. Om fler återstår visas en liten notering längst ner med antalet utöver de två som visas, exempelvis ”3 ytterligare fartyg”. Fartyg som dolts på grund av tidsgränsen räknas inte med i noteringen.
 
 ### 3.3 Vistelsetid och sparat tillstånd
 
@@ -87,13 +89,17 @@ Följande uppgifter önskas när de finns tillgängliga och får plats:
 | Avgångstid och datum | När fartyget lämnade avgångshamnen | Nej |
 | Beräknad ankomsttid och datum | För destinationshamnen | Nej |
 
-Saknade uppgifter visas som ”Okänd”. Sekundära uppgifter som inte får plats utelämnas; inga växlande informationssidor används. Listan är inte uttömmande, men ytterligare uppgifter är ännu inte specificerade.
+Saknade, ogiltiga eller otillgängliga uppgifter utelämnas helt, inklusive rubrik och reserverat radutrymme. Ingen informationsrad ska visa ”Okänd”. Om namnet saknas används ”MMSI” följt av fartygets identifieringsnummer som rubrik. Återstående informationsrader placeras efter varandra med tydligt radavstånd. Fartygsnamnet är större än informationstexten; informationstext och typsnitt måste stödja å, ä och ö utan överlappande rader. Ett fartyg använder större namntext än tvåkolumnsläget. Sekundära uppgifter som inte får plats utelämnas; inga växlande informationssidor används.
+
+Längd, bredd och djupgående får visas i meter när de finns. Fartygstyp översätts till svenska när den kan identifieras. Noll knop är en giltig uppgift. DWT, avgångshamn och faktisk last ska inte gissas eller ersättas med andra mått. ETA ska inte visas som en säker kalenderdag om årtal eller aktualitet inte kan fastställas.
 
 Rubriker och beskrivande text ska vara svenska. Fartygsnamn och hamnnamn behålls som i datakällan. Namn som inte får plats på en rad kapas i slutet och avslutas med ”…”, utan radbrytning eller minskad textstorlek.
 
 Avgångs- och ankomsttider visas i svensk lokal tid med datum och numerisk tid i 24-timmarsformat, exempelvis ”12 oktober 14:30”. Avståndet till displayen ska inte visas.
 
 Tiden visas i svensk klartext på en rad längst ner, med samma försprång som i klockläget. Texten är mindre än i klockläget men ska fortfarande vara läsbar på avsett avstånd. Noteringen om ytterligare fartyg ska inte krocka med tidsraden.
+
+Klockraden och källangivelsen har egna utrymmen längst ner. Källangivelsen hämtas från datakällans aktuella källregister och visas i liten men läsbar text för alla källor som ingår i de visade uppgifterna. Den får brytas på flera rader men inte kapas så att attribution saknas. Den källangivelse som erhölls i användarens Pelyr-test var ”AIS data from Pelyr (pelyr.com), Pelyr Data Licence 1.2”.
 
 ## 5. Uppdateringsschema
 
@@ -138,13 +144,19 @@ Den sammanlagda tidsgränsen för anslutning och datahämtning vid ett uppvaknan
 | AIS fungerar men tillförlitlig tid saknas | Visa fartygsinformation; ersätt tidsraden med text om okänd tid. Vistelsetiden räknas med den interna klockan. |
 | Batterinivån är under 10 procent | Visa en liten batterivarningssymbol. |
 
-Batterivarningen och NTP-symbolen ska kunna visas i båda visningslägena. Felindikatorer tas bort när respektive funktion fungerar igen. Efter återställd AIS-hämtning väljs läge utifrån aktuella fartyg.
+Batterivarningen och NTP-symbolen ska kunna visas i båda visningslägena. Alla statusindikatorer ritas helt innanför skärmkanterna, med marginal till ram och innehåll. Nätverks-/datafel markeras med en liten överkryssad anslutningssymbol; utebliven NTP-synkronisering markeras med en liten klockvarning. De tidigare avklippta texterna ”AIS!” och ”NTP?” används inte. Felindikatorer tas bort när respektive funktion fungerar igen. Efter återställd AIS-hämtning väljs läge utifrån aktuella fartyg.
 
 ## 8. Datakällor
 
-AIS-data ska hämtas från [AISStream](https://aisstream.io). Andra källor får komplettera uppgifterna om det är möjligt, men endast kostnadsfria datakällor får användas.
+Pelyr OPEN-AIS HTTPS API används som primär datakälla. Displayen hämtar en sammanställd ögonblicksbild med senaste mottagna positioner och lagrade statiska fartygsuppgifter, i stället för att lyssna på en AIS-ström under varje uppvaknande. AISStream användes i tidigare prototyper och ingår inte som automatisk reservkälla i nästa version.
 
-Vilka uppgifter AISStream tillhandahåller och vilka kompletterande källor som behövs återstår att verifiera. Uppgifter som inte kan hämtas ska hanteras som saknade enligt avsnitt 4.
+Områdesanropet `GET /v1/vessels?bbox=...` används och cirkelradie samt navigationsstatus kontrolleras lokalt. Användarens API-nyckel har HTTPS-åtkomst och anges lokalt; den ska inte publiceras på GitHub. HTTPS-serverns certifikat verifieras med en betrodd CA och tillförlitlig tid.
+
+Fartygsnamn, längd, bredd, fart, kurs, fartygstyp, destination och djupgående används när de finns. Uppgifter som saknas utelämnas enligt avsnitt 4. Statiska uppgifter kan fortfarande saknas innan tjänsten har mottagit dem. DWT, faktisk last, avgångshamn och avgångstid kräver eventuella kompletterande källor; tillgängligheten är inte garanterad. Endast kostnadsfria tjänster får användas.
+
+Källornas `license`-identifierare kopplas till `GET /v1/sources`. Källregistret får mellanlagras lokalt mellan dvalaperioder och uppdateras minst dagligen samt när en ny identifierare behöver slås upp. Fartygsdata som kräver attribution ska inte visas utan tillhörande källangivelse. Tjänstens användningsvillkor och aktuella källlicenser ska följas.
+
+Användaren har verifierat API-täckning i området: SVEA återfanns 2,34 km från displayen med nio informationsfält och status 0. Datoranropet tog 0,25 sekunder. Detta är ett dataprov, inte en garanti för täckning, displayens hämtningstid eller batteritid. Tjänsten är för närvarande kostnadsfri; detta kan ändras.
 
 ## 9. Lokal konfigurering
 
@@ -154,8 +166,8 @@ Om hårdvaran medger det ska displayen skapa ett eget Wi-Fi-nätverk med en loka
 | --- | --- |
 | Wi-Fi-anslutning | Anges av användaren |
 | API-nycklar | Anges av användaren |
-| Geografisk position | Kvarsebo; koordinater återstår att verifiera |
-| Bevakningsradie | 10 km; tillåtet intervall 5–10 km |
+| Geografisk position | 58.638306, 16.630469, angiven av användaren |
+| Bevakningsradie | 4 km; tillåtna alternativa radier återstår att fastställa |
 | Visningstidsgräns för fartyg | En timme |
 | Nattens start och slut | 22:00–07:00, svensk lokal tid |
 | Nattintervall | 15 minuter; minst fem minuter |
@@ -171,16 +183,16 @@ Sidan ska erbjuda återställning till standardvärden och radering av Wi-Fi-upp
 
 ## 10. Acceptanskriterier
 
-Kriterierna nedan beskriver framtida verifiering; inga implementerings- eller hårdvarutester har ännu genomförts.
+Kriterierna nedan beskriver den fullständiga lösningens verifiering. Delar av klockan, USB-installation, Wi-Fi, NTP, dvala, fyrgråtonsbilder och datakällor har provats under utvecklingen. Alla kriterier är ännu inte verifierade för den kombinerade Pelyr-versionen.
 
 | ID | Kontroll | Förväntat resultat |
 | --- | --- | --- |
 | A01 | Kör på TRMNL (OG) utan separat server och utan tillverkarens molntjänst. | Displayen hämtar data och skapar innehåll själv. |
-| A02 | Tillför AIS-positioner innanför och utanför vald radie. | Endast fartyg inom radien är aktuella för visning; synlighet och fartygstyp påverkar inte urvalet. |
-| A03 | Tillför noll, ett, två och fem visningsbara fartyg. | Klockläge vid noll; ett fartyg på hela bredden; två närmaste sida vid sida; fem ger noteringen ”3 ytterligare fartyg”. |
+| A02 | Tillför AIS-positioner innanför och utanför vald radie. | Endast fartyg inom 4 km är aktuella för visning; synlighet och fartygstyp påverkar inte urvalet. Navigationsstatus ankrat filtreras enligt A24. |
+| A03 | Tillför noll, ett, två och fem visningsbara fartyg. | Klockläge vid noll; ett fartyg på hela bredden; två närmaste sida vid sida, närmast till vänster och näst närmast till höger; fem ger noteringen ”3 ytterligare fartyg”. |
 | A04 | Låt ett fartyg passera visningstidsgränsen, lämna området och återkomma. | Fartyget döljs efter gränsen och visas igen med ny vistelsetid vid återkomst. |
 | A05 | Låt AIS-positionen bli gammal utan att hämtningen misslyckas. | Fartyget behålls tills ny position visar utträde eller visningstidsgränsen passerats. |
-| A06 | Kontrollera fartygsuppgifter med komplett respektive saknad data. | Enheter och format följer avsnitt 4; saknade uppgifter visas som ”Okänd”. |
+| A06 | Kontrollera fartygsuppgifter med komplett respektive saknad data. | Enheter och format följer avsnitt 4; saknade uppgifter och deras rubriker utelämnas, och övriga rader flyttas ihop. Saknat namn ersätts med MMSI. |
 | A07 | Visa långa namn och fler uppgifter än layouten rymmer. | Namn kapas med ”…”; sekundära uppgifter utelämnas utan växlande sidor eller mindre namntext. |
 | A08 | Kontrollera klockuttrycken i avsnitt 4 och standardförsprånget dag och natt. | 12:04 visar ”Fem över tolv.”; 00:14 under nattintervallet visar ”Kvart över tolv.” Samma regel gäller fartygslägets tidsrad. |
 | A09 | Kontrollera uppdateringslogg, även när hämtning blir klar tidigt och vid byte mellan dag och natt. | Skärmen uppdateras aldrig oftare än var femte minut; dagintervallet är fast och nattintervallet följer inställningarna. |
@@ -188,7 +200,7 @@ Kriterierna nedan beskriver framtida verifiering; inga implementerings- eller h�
 | A11 | Bryt NTP efter lyckad synkronisering och testa även kallstart utan NTP. | RC-reservtid och symbol används i första fallet; text om okänd tid och femminutersintervall i andra. AIS-bevakning fortsätter när den fungerar. |
 | A12 | Justera NTP-tiden medan ett fartyg bevakas. | Vistelsetiden påverkas inte av kalenderklockans justering eller visningens försprång. |
 | A13 | Bryt internet eller AIS-hämtning och återställ anslutningen. | Klockläge med felsymbol; nytt försök varje uppdatering; symbolen försvinner när hämtning fungerar. |
-| A14 | Överskrid tidsgränsen för anslutning och datahämtning. | Försöket avbryts, reservbeteendet används och displayen återgår till dvala. Standardgränsen är 60 sekunder. |
+| A14 | Överskrid tidsgränsen för anslutning och datahämtning. | Försöket avbryts, reservbeteendet används och displayen återgår till dvala. Standardgränsen är 60 sekunder för Wi-Fi, NTP och datahämtning tillsammans. |
 | A15 | Kontrollera sommar- och vintertid samt fartygens tidsformat. | Europe/Stockholm används; fartygstider visas med datum och numeriskt 24-timmarsformat. |
 | A16 | Sänk batterinivån under 10 procent i båda lägena. | Batterivarningssymbol visas. |
 | A17 | Konfigurera, starta om och uppdatera programvaran via USB. | Inställningarna behålls; RC-kalibrering och fartygstillstånd behöver inte överleva omstart. |
@@ -198,13 +210,16 @@ Kriterierna nedan beskriver framtida verifiering; inga implementerings- eller h�
 | A21 | Visa samtliga 144 kombinationer av femminutersuttryck och timme. | Rätt överbild och timbild väljs, inklusive byte till nästa timme från minut 25 och runt tolv; inledande versal och avslutande punkt finns i bildtexten. |
 | A22 | Visa bilder med fyra gråtoner. | Överbilden är 800 × 200 och underbilden 800 × 280; bilderna fyller skärmen utan skalning eller beskärning, och gråtonerna bedöms på faktisk hårdvara. |
 | A23 | Ersätt en bild, konvertera, bygg om och installera via USB. | Den nya bilden visas och sparade inställningar finns kvar; bilderna kräver ingen extern tjänst under drift. |
+| A24 | Tillför ankrat fartyg (status 1), fartyg med 0 knop och status 0 samt fartyg med okänd status. | Ankrat fartyg visas och räknas aldrig; 0 knop eller okänd status utesluter inte i sig ett fartyg. Byte bort från ankrat följer övriga urvalsregler. |
+| A25 | Hämta Pelyr-snapshot och källregister. | Uppgifter hämtas utan strömlyssning, sparade uppgifter används enligt avsnitt 3, och alla tillämpliga källangivelser visas. |
+| A26 | Visa ett och två fartyg med å, ä, ö, långa namn, många eller få uppgifter samt samtliga felindikatorer. | Inga rader överlappar, namn kapas med ellips, okända rader saknas, footer har eget utrymme och statusindikatorer ligger helt innanför skärmen. |
 
 ## 11. Öppna frågor och teknisk verifiering
 
-- Verifiera en ungefärlig standardposition för Kvarsebo från en kartkälla. Uppslaget till Wikipedia har hittills nekats; inga koordinater har gissats. Den exakta placeringen kan därefter anges via konfigureringen.
+- Positionen är nu angiven av användaren. Verifiera radie och avståndsberäkning mot denna position och faktisk trafik.
 - Verifiera TRMNL (OG):s processor, minne, displaydrivrutin, RC-tidbas, dvala, beständiga lagring, knappar och möjlighet till egen firmware via USB.
 - Verifiera att lokal Wi-Fi-konfigurering och aktivering via knapp är möjliga på hårdvaran.
-- Verifiera AISStreams anslutningsmodell och vilka positioner och fartygsuppgifter som kan erhållas under korta uppvaknanden. Hur fartygsdata hålls tillräckligt kompletta under dvala måste utredas utan separat server.
+- Verifiera Pelyrs HTTPS-hämtning, CA-verifiering, minnesåtgång, källangivelse och tidsbudget på displayen. Tolka inte frånvaro i en snapshot som ett bevis på geografiskt utträde. Hantering av gammal position och begränsat lokalt fartygsminne måste verifieras över längre drift.
 - Identifiera eventuella kostnadsfria kompletterande källor, särskilt för DWT, faktisk last, avgångshamn och avgångstid. Tillgängligheten är inte garanterad.
 - Fastställ tillåtna värden för försprång, nattintervall, visningstidsgräns och hämtningstidsgräns. Försprång och tidig visning måste kunna förenas med minst fem minuter mellan skärmuppdateringar och byten mellan dag och natt.
 - Fastställ hur mycket tidigare displayen behöver vakna för nätverksanslutning och datahämtning samt hur RC-kalibreringen mäts i praktiken.

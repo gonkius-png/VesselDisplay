@@ -1,9 +1,13 @@
 #include <Arduino.h>
 #include <WiFi.h>
-#include <Preferences.h>
-#include <WebSocketsClient.h>
+#include <WiFiClientSecure.h>
+#include <HTTPClient.h>
 #include <ArduinoJson.h>
+#include <Preferences.h>
 #include <bb_epaper.h>
+#include <Fonts/Roboto_Black_10.h>
+#include <Fonts/Roboto_Black_16.h>
+#include <Fonts/Roboto_Black_24.h>
 #include <Fonts/Roboto_Black_32.h>
 #include <esp_sleep.h>
 #include <esp_sntp.h>
@@ -12,328 +16,505 @@
 #include "clock_text.h"
 #include "ship_tracker.h"
 #include "secrets.h"
-#include "aisstream_ca.h"
+#include "pelyr_ca.h"
 
+// VesselDisplay 0.2.0: bildklocka och Pelyr HTTPS.
 BBEPAPER display;
-WebSocketsClient ais;
-static uint8_t screenBuffer[800 * 480 / 4];
-constexpr int ADVANCE_SECONDS = 60;
-constexpr int PREPARATION_SECONDS = 70;
-constexpr uint32_t FETCH_MS = 60000;
+static uint8_t* screenBuffer=nullptr;
+constexpr uint32_t FETCH_MS=60000;
+constexpr int ADVANCE_SECONDS=60;
+constexpr int PREPARATION_SECONDS=70;
+constexpr size_t MAX_RESPONSE_BYTES=32768;
 
-RTC_DATA_ATTR bool trustedTime = false;
-RTC_DATA_ATTR time_t plannedSlot = 0;
-RTC_DATA_ATTR uint64_t lastUpdateMono = 0;
-RTC_DATA_ATTR uint64_t savedMono = 0;
-RTC_DATA_ATTR int64_t sleepStartedClockUs = 0;
-RTC_DATA_ATTR Ship ships[MAX_SHIPS] = {};
+struct Source {char id[8];char attribution[160];};
+RTC_DATA_ATTR Ship ships[MAX_SHIPS]={};
+RTC_DATA_ATTR Source sources[8]={};
+RTC_DATA_ATTR bool trustedTime=false;
+RTC_DATA_ATTR time_t plannedSlot=0;
+RTC_DATA_ATTR uint64_t lastUpdateMono=0,savedMono=0;
+RTC_DATA_ATTR int64_t sleepStartedClockUs=0;
+RTC_DATA_ATTR time_t sourcesCheckedAt=0;
+static_assert(sizeof(ships)+sizeof(sources)<7200,"RTC-tabellerna är för stora");
 
-static uint64_t bootMono = 0;
-static uint32_t bootMillis = 0;
-static volatile bool receivedNtp = false;
-static bool confirmed = false;
-static bool aisError = false;
-static bool gotAis = false;
-static bool parseError = false;
+static uint64_t bootMono=0;
+static uint32_t bootMillis=0;
+static volatile bool receivedNtp=false;
+static bool dataOk=false;
+static bool overflow=false;
+static int lastHttpStatus=0;
 
-static int64_t clockUs()
+static uint64_t monoMs(){return bootMono+uint32_t(millis()-bootMillis);}
+static int64_t clockUs(){timeval t;gettimeofday(&t,nullptr);return int64_t(t.tv_sec)*1000000LL+t.tv_usec;}
+static void onTimeSync(timeval*){receivedNtp=true;}
+
+static void lowPowerPause(uint32_t ms)
 {
-    timeval t; gettimeofday(&t, nullptr);
-    return int64_t(t.tv_sec)*1000000LL + t.tv_usec;
+    if(ms>1000){
+        // Radion är redan avstängd när denna väntan används.
+        if(ms>10000)ms=10000;
+        esp_sleep_enable_timer_wakeup(uint64_t(ms)*1000ULL);
+        esp_light_sleep_start();
+    }else delay(ms>50?50:ms);
 }
-
-// Denna tid ändras inte av NTP. Under dvala uppskattas den med RC-klockan.
-static uint64_t monoMs() { return bootMono + uint32_t(millis()-bootMillis); }
-static void onTimeSync(timeval*) { receivedNtp = true; }
 
 static time_t nextSlot(time_t after)
 {
-    time_t candidate = (after/60 + 1)*60;
-    for (int i=0; i<1440; i++, candidate+=60) {
-        tm local={}; localtime_r(&candidate,&local);
-        int interval = local.tm_hour>=22 || local.tm_hour<7 ? 15 : 5;
-        if (local.tm_min % interval == 0) return candidate;
+    time_t candidate=(after/60+1)*60;
+    for(int i=0;i<1440;i++,candidate+=60){
+        tm local={};localtime_r(&candidate,&local);
+        int interval=local.tm_hour>=22 || local.tm_hour<7 ? 15 : 5;
+        if(local.tm_min%interval==0)return candidate;
     }
     return candidate;
 }
 
 static void sleepFor(long long seconds)
 {
-    if (seconds < 1) seconds = 1;
-    savedMono = monoMs();
-    sleepStartedClockUs = clockUs();
+    if(seconds<1)seconds=1;
+    savedMono=monoMs();sleepStartedClockUs=clockUs();
     esp_sleep_enable_timer_wakeup(uint64_t(seconds)*1000000ULL);
     esp_deep_sleep_start();
 }
 
 static bool connectWifi(uint32_t deadline)
 {
-    String ssid, password;
+    String ssid,password;
     Preferences settings;
-    if (settings.begin("wificaptive",true)) {
-        int index = settings.getInt("wifi_last_index",0);
-        if (index<0 || index>=5) index=0;
+    if(settings.begin("wificaptive",true)){
+        int index=settings.getInt("wifi_last_index",0);
+        if(index<0 || index>=5)index=0;
         String prefix="wifi_"+String(index);
         ssid=settings.getString((prefix+"_ssid").c_str(),"");
         password=settings.getString((prefix+"_pswd").c_str(),"");
-        if (ssid.isEmpty()) {
+        if(ssid.isEmpty()){
             ssid=settings.getString("wifi_0_ssid","");
             password=settings.getString("wifi_0_pswd","");
         }
         settings.end();
     }
-    if (ssid.isEmpty()) return false;
-    WiFi.persistent(false);
-    WiFi.mode(WIFI_STA);
+    if(ssid.isEmpty())return false;
+    WiFi.persistent(false);WiFi.mode(WIFI_STA);
     WiFi.begin(ssid.c_str(),password.c_str());
-    while (WiFi.status()!=WL_CONNECTED && millis()<deadline) delay(50);
+    while(WiFi.status()!=WL_CONNECTED && millis()<deadline)delay(50);
     return WiFi.status()==WL_CONNECTED;
 }
 
-static void subscribe()
+// HTTPClient avkodar chunked transfer. Begränsa minnet och tidsbudgeten.
+class ResponseBuffer : public Stream {
+public:
+    String text;
+    bool failed=false;
+    uint32_t deadline;
+    explicit ResponseBuffer(uint32_t d):deadline(d){}
+    size_t write(uint8_t c) override {return write(&c,1);}
+    size_t write(const uint8_t* data,size_t size) override {
+        if(millis()>=deadline || text.length()+size>MAX_RESPONSE_BYTES){failed=true;return 0;}
+        if(!text.concat(reinterpret_cast<const char*>(data),size)){failed=true;return 0;}
+        return size;
+    }
+    int available() override{return 0;}
+    int read() override{return -1;}
+    int peek() override{return -1;}
+    void flush() override{}
+};
+
+static bool requestJson(const String& path,uint32_t deadline,JsonDocument& document)
 {
-    JsonDocument request;
-    request["APIKey"]=AISSTREAM_API_KEY;
-    JsonArray boxes=request["BoundingBoxes"].to<JsonArray>();
-    JsonArray box=boxes.add<JsonArray>();
-    // Lite större än 10-km-cirkeln för att också se rapporter om utträde.
-    JsonArray a=box.add<JsonArray>(); a.add(58.5302); a.add(16.4233);
-    JsonArray b=box.add<JsonArray>(); b.add(58.7464); b.add(16.8376);
-    JsonArray types=request["FilterMessageTypes"].to<JsonArray>();
-    types.add("PositionReport"); types.add("StandardClassBPositionReport");
-    types.add("ExtendedClassBPositionReport");
-    types.add("ShipStaticData"); types.add("StaticDataReport");
-    String text; serializeJson(request,text); ais.sendTXT(text);
+    if(millis()>=deadline)return false;
+    WiFiClientSecure client;
+    client.setCACert(PELYR_CA);
+    uint32_t remaining=deadline-millis();
+    uint32_t timeout=remaining<8000 ? remaining : 8000;
+    if(timeout<100)return false;
+    // WiFiClientSecure använder sekunder, HTTPClient millisekunder.
+    client.setTimeout((timeout+999)/1000);
+    client.setHandshakeTimeout((timeout+999)/1000);
+    HTTPClient http;
+    http.setConnectTimeout(timeout);
+    http.setTimeout(timeout);
+    if(!http.begin(client,"https://api.pelyr.com"+path))return false;
+    http.addHeader("Authorization","Bearer "+String(PELYR_API_KEY));
+    http.addHeader("Accept","application/json");
+    lastHttpStatus=http.GET();
+    if(lastHttpStatus!=200){http.end();return false;}
+    int size=http.getSize();
+    if(size>int(MAX_RESPONSE_BYTES)){http.end();return false;}
+    ResponseBuffer body(deadline);
+    if(size>0 && !body.text.reserve(size)){http.end();return false;}
+    int copied=http.writeToStream(&body);
+    http.end();
+    if(copied<0 || body.failed || millis()>=deadline)return false;
+    DeserializationError error=deserializeJson(document,body.text);
+    return !error && !document.overflowed();
 }
 
-static void copyName(char* target, size_t size, const char* value)
+static void copyText(char* target,size_t capacity,const char* value)
 {
-    if (!value || !*value) return;
-    String clean=value; clean.trim();
-    if (clean.isEmpty()) return;
-    size_t n=clean.length(); if (n>=size) n=size-1;
-    // Kapa inte mitt i ett UTF-8-tecken.
-    if (n<clean.length()) {
-        while (n>0 && (uint8_t(clean[n]) & 0xc0)==0x80) n--;
-    }
-    memcpy(target,clean.c_str(),n); target[n]=0;
+    if(!value){target[0]=0;return;}
+    String clean=value;clean.trim();
+    size_t n=clean.length();if(n>=capacity)n=capacity-1;
+    if(n<clean.length())while(n && (uint8_t(clean[n])&0xc0)==0x80)n--;
+    memcpy(target,clean.c_str(),n);target[n]=0;
 }
 
-static void socketEvent(WStype_t type,uint8_t* payload,size_t length)
+static void updateNumber(Ship& s,JsonVariantConst value,float& field,uint16_t flag,float maximum)
 {
-    if (type==WStype_CONNECTED) {
-        aisError=false; confirmed=false; subscribe(); return;
+    s.fields&=~flag;
+    if(!value.isNull() && (value.is<double>() || value.is<int>())){
+        float v=value.as<float>();
+        if(isfinite(v) && v>=0 && v<maximum){field=v;s.fields|=flag;}
     }
-    if (type!=WStype_BIN && type!=WStype_TEXT) return;
-    JsonDocument message;
-    if (deserializeJson(message,static_cast<const uint8_t*>(payload),length)) {
-        parseError=true; return;
-    }
-    if (!message["error"].isNull() || !message["Error"].isNull()) {
-        aisError=true; return;
-    }
-    const char* kind=message["MessageType"] | "";
-    if (!strcmp(kind,"SubscriptionConfirmation")) { confirmed=true; return; }
-    bool position=!strcmp(kind,"PositionReport")
-        || !strcmp(kind,"StandardClassBPositionReport")
-        || !strcmp(kind,"ExtendedClassBPositionReport");
-    bool info=!strcmp(kind,"ShipStaticData") || !strcmp(kind,"StaticDataReport");
-    if (!position && !info) return;
-    gotAis=true;
-    JsonVariantConst meta=message["MetaData"];
-    JsonVariantConst body=message["Message"][kind];
-    uint32_t mmsi=meta["MMSI"] | uint32_t(0);
-    if (!mmsi) mmsi=body["UserID"] | uint32_t(0);
-    int index=findShip(ships,mmsi);
+}
 
-    if (position && (body["Valid"].isNull() || body["Valid"].as<bool>())) {
-        if (!body["Latitude"].isNull() && !body["Longitude"].isNull()) {
-            index=updateShipPosition(ships,mmsi,body["Latitude"].as<double>(),
-                                     body["Longitude"].as<double>(),monoMs());
+static bool applySnapshot(JsonVariantConst root)
+{
+    if(!root["vessels"].is<JsonArrayConst>() || root["truncated"].as<bool>())return false;
+    uint64_t now=monoMs();
+    // Frigör observerade utträden före insättning av nya fartyg.
+    for(JsonObjectConst v:root["vessels"].as<JsonArrayConst>()){
+        JsonObjectConst p=v["position"];
+        if(p["lat"].isNull() || p["lon"].isNull())continue;
+        double lat=p["lat"].as<double>(),lon=p["lon"].as<double>();
+        if(isfinite(lat) && isfinite(lon) && lat>=-90 && lat<=90 && lon>=-180 && lon<=180
+           && shipDistance(lat,lon)>RADIUS_KM){
+            int i=findShip(ships,v["mmsi"].as<uint32_t>());
+            if(i>=0)ships[i]=Ship{};
         }
-    } else if (info && index<0) {
-        JsonVariantConst lat=meta["latitude"].isNull() ? meta["Latitude"] : meta["latitude"];
-        JsonVariantConst lon=meta["longitude"].isNull() ? meta["Longitude"] : meta["longitude"];
-        if (!lat.isNull() && !lon.isNull()) {
-            index=updateShipPosition(ships,mmsi,lat.as<double>(),lon.as<double>(),monoMs());
+    }
+    for(JsonObjectConst v:root["vessels"].as<JsonArrayConst>()){
+        JsonObjectConst p=v["position"];
+        if(p["lat"].isNull() || p["lon"].isNull())continue;
+        int i=updateShipPosition(ships,v["mmsi"].as<uint32_t>(),p["lat"].as<double>(),p["lon"].as<double>(),now);
+        if(i==-2){overflow=true;return false;}
+        if(i<0)continue;
+        Ship& s=ships[i];
+        if(!p["nav_status"].isNull()){
+            int status=p["nav_status"].as<int>();
+            if(status>=0 && status<=15)s.navStatus=status;
+        }
+        updateNumber(s,p["sog"],s.speed,HAS_SPEED,102.3f);
+        updateNumber(s,p["cog"],s.course,HAS_COURSE,360.0f);
+        copyText(s.positionLicense,sizeof(s.positionLicense),p["license"] | "");
+        JsonObjectConst st=v["static"];
+        if(!st.isNull()){
+            copyText(s.name,sizeof(s.name),st["name"] | "");
+            copyText(s.destination,sizeof(s.destination),st["dest"] | "");
+            updateNumber(s,st["length"],s.length,HAS_LENGTH,2000);
+            updateNumber(s,st["beam"],s.beam,HAS_BEAM,300);
+            updateNumber(s,st["draught"],s.draught,HAS_DRAUGHT,100);
+            if(s.length==0)s.fields&=~HAS_LENGTH;
+            if(s.beam==0)s.fields&=~HAS_BEAM;
+            if(s.draught==0)s.fields&=~HAS_DRAUGHT;
+            s.fields&=~HAS_TYPE;
+            if(!st["type"].isNull()){
+                int type=st["type"].as<int>();
+                if(type>0 && type<=99){s.type=type;s.fields|=HAS_TYPE;}
+            }
+            copyText(s.staticLicense,sizeof(s.staticLicense),st["license"] | "");
         }
     }
-    if (index<0) return;
-    Ship& ship=ships[index];
-    copyName(ship.name,sizeof(ship.name),meta["ShipName"] | "");
-    if (position) {
-        if (!body["Sog"].isNull()) {
-            double v=body["Sog"].as<double>();
-            ship.hasSpeed=isfinite(v) && v>=0 && v<102.3;
-            if (ship.hasSpeed) ship.speed=v;
-        }
-        if (!body["Cog"].isNull()) {
-            double v=body["Cog"].as<double>();
-            ship.hasCourse=isfinite(v) && v>=0 && v<360;
-            if (ship.hasCourse) ship.course=v;
-        }
-    }
-    JsonVariantConst dimensions=body["Dimension"];
-    if (!strcmp(kind,"ShipStaticData")) {
-        copyName(ship.name,sizeof(ship.name),body["Name"] | "");
-        copyName(ship.destination,sizeof(ship.destination),body["Destination"] | "");
-    } else if (!strcmp(kind,"StaticDataReport")) {
-        copyName(ship.name,sizeof(ship.name),body["ReportA"]["Name"] | "");
-        dimensions=body["ReportB"]["Dimension"];
-    }
-    if (!dimensions["A"].isNull() && !dimensions["B"].isNull()) {
-        float len=dimensions["A"].as<float>()+dimensions["B"].as<float>();
-        if (len>0 && len<=1022) { ship.length=len; ship.hasLength=true; }
-    }
+    // En utebliven post betyder inte säkert utträde; behåll senast kända position.
+    return true;
 }
 
-static bool fetchAis(uint32_t deadline)
+static const char* attribution(const char* id)
 {
-    if (millis()>=deadline) return false;
-    ais.onEvent(socketEvent);
-    ais.setReconnectInterval(10000);
-    ais.beginSslWithCA("stream.aisstream.io",443,"/v0/stream",AISSTREAM_CA,"");
-    while (millis()<deadline && !aisError) { ais.loop(); delay(5); }
-    bool ok=ais.isConnected() && !aisError && !parseError && (confirmed || gotAis);
-    ais.disconnect();
-    return ok;
+    if(!id || !*id)return nullptr;
+    for(const Source& s:sources)if(!strcmp(s.id,id))return s.attribution;
+    return nullptr;
 }
 
-static void initDisplay()
+static bool loadSources(uint32_t deadline)
 {
-    display.setBuffer(screenBuffer);
-    display.setPanelType(EP75_800x480_4GRAY);
-    display.initIO(5,10,4,6,8,7,8000000);
+    JsonDocument doc;
+    if(!requestJson("/v1/sources",deadline,doc) || !doc["sources"].is<JsonArray>())return false;
+    // Spara bara källor som faktiskt behövs för våra fartyg.
+    for(const Ship& ship:ships){
+        if(!ship.mmsi)continue;
+        const char* ids[]={ship.positionLicense,ship.staticLicense};
+        for(const char* id:ids){
+            if(!*id)continue;
+            for(JsonObjectConst entry:doc["sources"].as<JsonArrayConst>()){
+                const char* entryId=entry["id"] | "";
+                if(strcmp(entryId,id))continue;
+                int slot=-1;
+                for(int i=0;i<8;i++)if(!strcmp(sources[i].id,id)){slot=i;break;}
+                if(slot<0)for(int i=0;i<8;i++)if(!sources[i].id[0]){slot=i;break;}
+                if(slot<0)return false;
+                const char* text=entry["attribution"] | "";
+                if(strlen(text)>=sizeof(sources[slot].attribution))return false;
+                copyText(sources[slot].id,sizeof(sources[slot].id),id);
+                copyText(sources[slot].attribution,sizeof(sources[slot].attribution),text);
+                break;
+            }
+        }
+    }
+    sourcesCheckedAt=time(nullptr);
+    return true;
 }
 
-static String clockLine(const tm& t)
+static bool selectedSourcesKnown()
+{
+    int selected[2];int count=selectShips(ships,monoMs(),selected);
+    for(int n=0;n<2 && n<count;n++){
+        const Ship& s=ships[selected[n]];
+        if(!attribution(s.positionLicense))return false;
+        bool staticShown=s.name[0] || s.destination[0] || (s.fields&(HAS_LENGTH|HAS_BEAM|HAS_DRAUGHT|HAS_TYPE));
+        if(staticShown && !attribution(s.staticLicense))return false;
+    }
+    return true;
+}
+
+static bool fetchPelyr(uint32_t deadline)
+{
+    {
+        JsonDocument doc;
+        // Bredare hämtningsområde fångar också positioner efter ett utträde.
+        // Bara fartyg inom den exakta 4-km-cirkeln kan visas.
+        String path="/v1/vessels?bbox=16.4578,58.5482,16.8032,58.7284&max=64";
+        if(!requestJson(path,deadline,doc) || !applySnapshot(doc.as<JsonVariantConst>()))return false;
+    }
+    bool refresh=!sourcesCheckedAt || time(nullptr)-sourcesCheckedAt>=86400;
+    if((refresh || !selectedSourcesKnown()) && !loadSources(deadline))return false;
+    return selectedSourcesKnown();
+}
+
+// Begränsa textlängden före bibliotekets fasta UTF-8-mätbuffert.
+static String boundedText(const String& input)
+{
+    String result;
+    int characters=0;
+    for(unsigned i=0;i<input.length() && characters<70;){
+        uint8_t c=input[i];unsigned bytes=c<128 ? 1 : c<224 ? 2 : c<240 ? 3 : 4;
+        if(i+bytes>input.length())break;
+        if(c<32){i+=bytes;continue;}
+        if(bytes==4)result+='?';
+        else for(unsigned j=0;j<bytes;j++)result+=input[i+j];
+        i+=bytes;characters++;
+    }
+    return result;
+}
+
+static void removeLastCharacter(String& text)
+{
+    if(!text.length())return;
+    int cut=text.length()-1;
+    while(cut>0 && (uint8_t(text[cut])&0xc0)==0x80)cut--;
+    text.remove(cut);
+}
+
+static int textWidth(const String& text)
+{
+    BB_RECT box={};display.getStringBox(text.c_str(),&box);return box.w;
+}
+
+static String clipped(const String& source,int width)
+{
+    String text=boundedText(source);
+    if(textWidth(text)<=width)return text;
+    while(text.length()){
+        removeLastCharacter(text);
+        if(textWidth(text+"…")<=width)return text+"…";
+    }
+    return "…";
+}
+
+static void line(const String& text,int x,int baseline,int width,const uint8_t* font=Roboto_Black_16)
+{
+    display.setFont(font);display.setTextColor(BBEP_GRAY0,BBEP_GRAY3);
+    display.setCursor(x,baseline);display.print(clipped(text,width));
+}
+
+static String timePhrase(const tm& t)
 {
     static const char* hours[]={"tolv","ett","två","tre","fyra","fem","sex","sju","åtta","nio","tio","elva"};
-    static const char* prefixes[]={"Klockan är ","Fem över ","Tio över ","Kvart över ","Tjugo över ","Fem i halv ","Halv ","Fem över halv ","Tjugo i ","Kvart i ","Tio i ","Fem i "};
-    int minute=t.tm_min/5;
-    int hour=(t.tm_hour+(t.tm_min>=25))%12;
-    return String(prefixes[minute])+hours[hour]+".";
+    static const char* prefix[]={"Klockan är ","Fem över ","Tio över ","Kvart över ","Tjugo över ","Fem i halv ","Halv ","Fem över halv ","Tjugo i ","Kvart i ","Tio i ","Fem i "};
+    return String(prefix[t.tm_min/5])+hours[(t.tm_hour+(t.tm_min>=25))%12]+".";
 }
 
-static String clip(String text,int width)
+static String shipType(uint8_t type)
 {
-    BB_RECT box; display.getStringBox(text.c_str(),&box);
-    if (box.w<=width) return text;
-    String suffix="…";
-    while (text.length()) {
-        int cut=text.length()-1;
-        while (cut>0 && (uint8_t(text[cut])&0xc0)==0x80) cut--;
-        text.remove(cut);
-        String candidate=text+suffix;
-        display.getStringBox(candidate.c_str(),&box);
-        if (box.w<=width) return candidate;
+    if(type>=60 && type<=69)return "Passagerarfartyg";
+    if(type>=70 && type<=79)return "Lastfartyg";
+    if(type>=80 && type<=89)return "Tankfartyg";
+    if(type>=90)return "Övrigt fartyg";
+    switch(type){case 30:return "Fiskefartyg";case 31:case 32:case 52:return "Bogserfartyg";
+        case 36:return "Segelfartyg";case 37:return "Fritidsfartyg";case 50:return "Lotsfartyg";
+        case 51:return "Sjöräddningsfartyg";default:return "AIS-typ "+String(type);}
+}
+
+static void drawShip(const Ship& s,int x,int width,bool single)
+{
+    line(s.name[0]?String(s.name):"MMSI "+String(s.mmsi),x,88,width,single?Roboto_Black_32:Roboto_Black_24);
+    int y=136;
+    String size;
+    if(s.fields&HAS_LENGTH)size="Längd: "+String(s.length,0)+" m";
+    if(s.fields&HAS_BEAM){if(size.length())size+="  ";size+="Bredd: "+String(s.beam,0)+" m";}
+    if(size.length()){
+        display.setFont(Roboto_Black_16);
+        if(textWidth(size)>width && (s.fields&HAS_LENGTH) && (s.fields&HAS_BEAM)){
+            line("Längd: "+String(s.length,0)+" m",x,y,width);y+=42;
+            line("Bredd: "+String(s.beam,0)+" m",x,y,width);y+=42;
+        }else{line(size,x,y,width);y+=42;}
     }
-    return suffix;
+    if(s.fields&HAS_SPEED){line("Fart: "+String(s.speed,1)+" knop",x,y,width);y+=42;}
+    if(s.fields&HAS_COURSE){
+        char course[32];snprintf(course,sizeof(course),"Kurs: %03d°",int(lround(s.course))%360);
+        line(course,x,y,width);y+=42;
+    }
+    if(s.destination[0]){
+        String destination="Till: "+String(s.destination);
+        display.setFont(Roboto_Black_16);
+        if(textWidth(destination)>width){line("Till:",x,y,width);y+=42;line(s.destination,x,y,width);y+=42;}
+        else{line(destination,x,y,width);y+=42;}
+    }
+    // Prioriterade uppgifter får plats först. Sekundära rader får aldrig nå foten.
+    if((s.fields&HAS_TYPE) && y<=346){line(shipType(s.type),x,y,width);y+=42;}
+    if((s.fields&HAS_DRAUGHT) && y<=346)line("Djupgående: "+String(s.draught,1)+" m",x,y,width);
 }
 
-static void textLine(String text,int x,int y,int width,bool large=false)
+static String sourceText(const int* selected,int count)
 {
-    if (large) display.setFont(Roboto_Black_32);
-    else display.setFont(Roboto_Black_32);
-    display.setTextColor(BBEP_GRAY0,BBEP_GRAY3);
-    String fitted=clip(text,width);
-    display.setCursor(x,y);
-    display.print(fitted);
+    const char* texts[4]={};int used=0;String result;
+    for(int n=0;n<count && n<2;n++){
+        const Ship& s=ships[selected[n]];
+        const char* ids[]={s.positionLicense,s.staticLicense};
+        for(const char* id:ids){
+            const char* text=attribution(id);
+            if(!text || !*text)continue;
+            bool duplicate=false;for(int i=0;i<used;i++)if(!strcmp(texts[i],text))duplicate=true;
+            if(duplicate)continue;
+            texts[used++]=text;
+            if(result.length())result+=" | ";result+=text;
+        }
+    }
+    return result;
 }
 
-static void drawShip(const Ship& ship,int x,int width)
+// Källangivelsen får brytas, men inte kapas eller ersättas med en ellips.
+static bool attributionLines(const String& text,String* lines)
 {
-    String name=ship.name[0] ? String(ship.name) : "Okänd";
-    textLine(name,x,60,width,true);
-    textLine(ship.hasLength ? "Längd: "+String(ship.length,0)+" m" : "Längd: Okänd",x,100,width);
-    textLine("DWT: Okänd",x,142,width);
-    textLine(ship.hasSpeed ? "Fart: "+String(ship.speed,1)+" knop" : "Fart: Okänd",x,184,width);
-    char course[32];
-    if (ship.hasCourse) snprintf(course,sizeof(course),"Kurs: %03d°",int(lround(ship.course))%360);
-    else snprintf(course,sizeof(course),"Kurs: Okänd");
-    textLine(course,x,226,width);
-    textLine("Från: Okänd",x,268,width);
-    textLine("Till:",x,310,width);
-    textLine(ship.destination[0] ? String(ship.destination) : "Okänd",x,348,width);
+    display.setFont(Roboto_Black_10);
+    String remaining=text;remaining.trim();
+    for(int row=0;row<2;row++){
+        String part;int consumed=0;
+        while(consumed<int(remaining.length())){
+            int space=remaining.indexOf(' ',consumed);
+            int end=space<0 ? remaining.length() : space;
+            String candidate=remaining.substring(0,end);
+            if(candidate.length()>70 || textWidth(candidate)>756)break;
+            part=candidate;consumed=space<0?end:space+1;
+        }
+        if(!part.length() && remaining.length())return false;
+        lines[row]=part;
+        remaining=remaining.substring(consumed);remaining.trim();
+        if(!remaining.length()){if(row==0)lines[1]="";return true;}
+    }
+    return remaining.length()==0;
+}
+
+static void statusIcon(int x,int y,bool timeError)
+{
+    // Enkel rasterikon; alla pixlar ligger tydligt innanför skärmkanten.
+    display.fillRect(x-2,y-2,24,24,BBEP_GRAY3);
+    if(timeError){
+        display.drawCircle(x+9,y+9,8,BBEP_GRAY0);
+        display.drawLine(x+9,y+9,x+9,y+3,BBEP_GRAY0);
+        display.drawLine(x+9,y+9,x+14,y+12,BBEP_GRAY0);
+        display.fillRect(x+18,y+3,2,8,BBEP_GRAY0);display.fillRect(x+18,y+14,2,2,BBEP_GRAY0);
+    }else{
+        display.drawRect(x+1,y+5,17,12,BBEP_GRAY0);
+        display.drawLine(x,y,x+20,y+20,BBEP_GRAY0);
+        display.drawLine(x+1,y,x+21,y+20,BBEP_GRAY0);
+    }
+}
+
+static bool initDisplay()
+{
+    screenBuffer=static_cast<uint8_t*>(malloc(800*480/4));
+    if(!screenBuffer)return false;
+    display.setBuffer(screenBuffer);
+    display.setPanelType(EP75_800x480_4GRAY);
+    display.initIO(5,10,4,6,8,7,8000000);return true;
 }
 
 void setup()
 {
-    bootMillis=millis();
-    int64_t rawClock=clockUs();
+    bootMillis=millis();int64_t rawClock=clockUs();
     bool timedWake=esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_TIMER;
-    if (!timedWake) {
-        trustedTime=false; plannedSlot=0; lastUpdateMono=0;
-        savedMono=0; sleepStartedClockUs=0;
-        memset(ships,0,sizeof(ships));
+    if(!timedWake){
+        trustedTime=false;plannedSlot=0;lastUpdateMono=0;savedMono=0;sleepStartedClockUs=0;sourcesCheckedAt=0;
+        memset(ships,0,sizeof(ships));memset(sources,0,sizeof(sources));
     }
     int64_t slept=timedWake && sleepStartedClockUs ? rawClock-sleepStartedClockUs : 0;
-    if (slept<0) slept=0;
-    bootMono=savedMono+uint64_t(slept/1000);
-    setenv("TZ","CET-1CEST,M3.5.0,M10.5.0/3",1); tzset();
+    if(slept<0)slept=0;bootMono=savedMono+uint64_t(slept/1000);
+    setenv("TZ","CET-1CEST,M3.5.0,M10.5.0/3",1);tzset();
     uint32_t deadline=millis()+FETCH_MS;
     bool wifiOk=connectWifi(deadline);
-    if (wifiOk) {
+    if(wifiOk){
         sntp_set_time_sync_notification_cb(onTimeSync);
         configTzTime("CET-1CEST,M3.5.0,M10.5.0/3","pool.ntp.org");
-        uint32_t ntpDeadline=millis()+10000;
-        if (ntpDeadline>deadline) ntpDeadline=deadline;
-        while (!receivedNtp && millis()<ntpDeadline) delay(50);
+        uint32_t ntpDeadline=millis()+10000;if(ntpDeadline>deadline)ntpDeadline=deadline;
+        while(!receivedNtp && millis()<ntpDeadline)delay(50);
     }
-    if (receivedNtp) trustedTime=true;
+    if(receivedNtp)trustedTime=true;
     time_t now=time(nullptr);
-    if (trustedTime) {
-        if (!plannedSlot || now>=plannedSlot) plannedSlot=nextSlot(now+ADVANCE_SECONDS);
+    if(trustedTime){
+        if(!plannedSlot || now>=plannedSlot)plannedSlot=nextSlot(now+ADVANCE_SECONDS);
         time_t updateAt=plannedSlot-ADVANCE_SECONDS;
-        if (updateAt-now>PREPARATION_SECONDS) {
-            WiFi.mode(WIFI_OFF);
-            sleepFor(updateAt-PREPARATION_SECONDS-now);
+        if(updateAt-now>PREPARATION_SECONDS){WiFi.mode(WIFI_OFF);sleepFor(updateAt-PREPARATION_SECONDS-now);}
+    }
+    dataOk=wifiOk && trustedTime && fetchPelyr(deadline);
+    WiFi.mode(WIFI_OFF);
+    if(trustedTime){
+        time_t updateAt=plannedSlot-ADVANCE_SECONDS;
+        while(time(nullptr)<updateAt){
+            long long left=updateAt-time(nullptr);
+            lowPowerPause(left>1?uint32_t((left-1)*1000):50);
         }
     }
-    // Ingen ny NTP behövs för TLS om tidigare tillförlitlig tid finns.
-    bool aisOk=wifiOk && trustedTime && fetchAis(deadline);
-    WiFi.mode(WIFI_OFF);
-    if (trustedTime) {
-        while (time(nullptr)<plannedSlot-ADVANCE_SECONDS) delay(50);
+    if(lastUpdateMono){
+        while(true){
+            uint64_t elapsed=monoMs()-lastUpdateMono;
+            if(elapsed>=300000ULL)break;
+            uint64_t left=300000ULL-elapsed;
+            lowPowerPause(left>1000?uint32_t(left-500):50);
+        }
     }
-    if (lastUpdateMono) {
-        while (monoMs()-lastUpdateMono<300000ULL) delay(50);
-    }
-    if (trustedTime && time(nullptr)>=plannedSlot) {
+    if(trustedTime && time(nullptr)>=plannedSlot){
         plannedSlot=nextSlot(time(nullptr)+ADVANCE_SECONDS);
         sleepFor(plannedSlot-ADVANCE_SECONDS-PREPARATION_SECONDS-time(nullptr));
     }
-    initDisplay();
-    tm shown={};
-    if (trustedTime) localtime_r(&plannedSlot,&shown);
-    int selected[2];
-    int count=aisOk ? selectShips(ships,monoMs(),selected) : 0;
-    if (count>0) {
-        display.fillScreen(BBEP_GRAY3);
-        if (count==1) drawShip(ships[selected[0]],30,740);
-        else {
-            drawShip(ships[selected[0]],20,360);
-            drawShip(ships[selected[1]],420,360);
-            display.drawLine(400,35,400,375,BBEP_GRAY0);
-        }
-        if (count>2) textLine(String(count-2)+" ytterligare fartyg",20,396,740);
-        textLine(trustedTime ? clockLine(shown) : "Displayen vet inte vad klockan är.",20,445,740);
-    } else if (trustedTime) {
-        drawSwedishClock(display,shown);
-    } else {
-        display.fillScreen(BBEP_GRAY3);
-        textLine("Displayen vet inte vad klockan är.",40,230,720);
+    if(!initDisplay()){
+        // Låt den tidigare bilden ligga kvar om minnet inte räcker.
+        sleepFor(300);
     }
-    if (!aisOk) textLine("AIS!",5,5,100);
-    if (!receivedNtp) textLine("NTP?",710,5,85);
+    tm shown={};if(trustedTime)localtime_r(&plannedSlot,&shown);
+    int selected[2];int count=dataOk?selectShips(ships,monoMs(),selected):0;
+    String footer[2];
+    if(count && !attributionLines(sourceText(selected,count),footer)){count=0;dataOk=false;}
+    if(count){
+        display.fillScreen(BBEP_GRAY3);
+        if(count==1)drawShip(ships[selected[0]],24,752,true);
+        else{
+            drawShip(ships[selected[0]],20,364,false);
+            drawShip(ships[selected[1]],416,364,false);
+            display.drawLine(400,38,400,372,BBEP_GRAY0);
+        }
+        if(count>2)line(String(count-2)+" ytterligare fartyg",20,378,756,Roboto_Black_10);
+        line(trustedTime?timePhrase(shown):"Displayen vet inte vad klockan är.",20,414,756);
+        line(footer[0],20,444,756,Roboto_Black_10);
+        if(footer[1].length())line(footer[1],20,470,756,Roboto_Black_10);
+    }else if(trustedTime)drawSwedishClock(display,shown);
+    else{display.fillScreen(BBEP_GRAY3);line("Displayen vet inte vad klockan är.",30,240,740);}
+    if(!dataOk)statusIcon(12,12,false);
+    if(!receivedNtp)statusIcon(766,12,true);
     lastUpdateMono=monoMs();
-    display.writePlane(PLANE_BOTH);
-    display.refresh(REFRESH_FULL,true);
-    display.sleep(DEEP_SLEEP);
-    if (!trustedTime) { plannedSlot=0; sleepFor(300); }
-    now=time(nullptr);
-    plannedSlot=nextSlot(now+ADVANCE_SECONDS);
+    display.writePlane(PLANE_BOTH);display.refresh(REFRESH_FULL,true);display.sleep(DEEP_SLEEP);
+    free(screenBuffer);screenBuffer=nullptr;
+    if(!trustedTime){plannedSlot=0;sleepFor(300);}
+    now=time(nullptr);plannedSlot=nextSlot(now+ADVANCE_SECONDS);
     sleepFor(plannedSlot-ADVANCE_SECONDS-PREPARATION_SECONDS-now);
 }
 
-void loop() {}
+void loop(){}

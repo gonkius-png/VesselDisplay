@@ -1,0 +1,5 @@
+.pio/
+/include/secrets.h
+/src/clock_assets.backup-*.txt
+__pycache__/
+*.tmp
