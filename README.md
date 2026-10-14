@@ -1,4 +1,4 @@
-# VesselDisplay 0.3.1 – uppstart och lokal konfigurering
+# VesselDisplay 0.3.2 – uppstart och lokal konfigurering
 
 TRMNL OG (2-bit), Arduino och PlatformIO på Windows. Dina egna klockbilder behålls. Ingen extern dator behövs under drift.
 
@@ -53,6 +53,10 @@ Fullständigt ESP32-bygge och prov på displayen återstår i ditt Windows-proje
 
 Batterimätning, batterivarning, RC-kalibrering och full fabriksåterställning ingår inte i denna version. Minnesgränserna är fortsatt 32 fartyg, åtta källidentifierare och 32 kB per HTTP-svar. Trunkerat svar, full tabell och saknad attribution ger klockläge med felikon. Källangivelsen behålls i halv storlek längst ner till höger.
 
-## Korrigering i 0.3.1
+## Korrigering i 0.3.2
 
 Skärmminnet reserveras före nätverkshämtning för att minska risken för fragmentering. En omedelbar startbild visar versionsnummer innan Wi-Fi/TLS används. Misslyckad skärmallokering avbryter inte längre startens konfigurationsförsök. USB-logg skriver ledigt heapminne före och efter hämtning. Denna ändring adresserar en möjlig orsak till utebliven start i 0.3.0; orsaken är ännu inte bekräftad på hårdvaran.
+
+## Apppartition i 0.3.2
+
+Den uppladdade 0.3.1-binären är 1 348 288 byte, större än standardpartitionens 1 310 720 byte. Byggets storleksrad räknade mindre än den kompletta binären. 0.3.2 använder vessel_partitions.csv med en 2 MiB factory-app på samma startadress 0x10000. NVS ligger kvar på 0x9000 med storlek 0x5000. Wi-Fi och sparade parametrar ska därmed behållas utan flashradering. OTA-uppdatering ingår inte. Kopiera både platformio.ini och vessel_partitions.csv till projektets huvudmapp. Gör PlatformIO Clean, bygg och ladda upp. Fullständigt prov på displayen återstår.

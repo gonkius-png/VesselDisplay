@@ -19,7 +19,7 @@
 #include "pelyr_ca.h"
 #include "config_portal.h"
 
-// VesselDisplay 0.3.1: bildklocka och Pelyr HTTPS.
+// VesselDisplay 0.3.2: bildklocka och Pelyr HTTPS.
 BBEPAPER display;
 static uint8_t* screenBuffer=nullptr;
 constexpr int PREPARATION_SECONDS=70;
@@ -542,7 +542,7 @@ static void scheduleSleep()
 void setup()
 {
     Serial.begin(115200);
-    Serial.println("VesselDisplay 0.3.1 startar");
+    Serial.println("VesselDisplay 0.3.2 startar");
     bootMillis=millis();int64_t rawClock=clockUs();
     bool timedWake=esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_TIMER;
     if(!timedWake){
@@ -558,7 +558,7 @@ void setup()
         // Reservera den stora sammanhängande bufferten före TLS/Wi-Fi.
         if(initDisplay()){
             display.fillScreen(BBEP_GRAY3);
-            line("VesselDisplay 0.3.1",30,180,740,Roboto_Black_24);
+            line("VesselDisplay 0.3.2",30,180,740,Roboto_Black_24);
             line("Startar och hämtar tid och fartyg …",30,240,740);
             display.writePlane(PLANE_BOTH);
             display.refresh(REFRESH_FULL,true);display.sleep(DEEP_SLEEP);
