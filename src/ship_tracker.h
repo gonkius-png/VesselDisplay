@@ -15,12 +15,12 @@ struct Ship {
     uint32_t mmsi;
     double lat, lon;
     uint64_t arrived;
-    uint32_t positionEpoch;
+    uint32_t staticEpoch;
     float speed, course, length, beam, draught;
     uint16_t fields;
     uint8_t type;
     int8_t navStatus; // -1: okänd, 1: ankrat
-    char name[41], destination[41];
+    char name[41], destination[41], eta[12];
     char positionLicense[8], staticLicense[8];
 };
 

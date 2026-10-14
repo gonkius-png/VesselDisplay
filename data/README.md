@@ -1,0 +1,1 @@
+UN/LOCODE 2024-2 maritime subset, 17520 entries. Source: UNECE via https://github.com/datasets/un-locode/tree/b1309b37edea63334a819a78c22b8967f61c37ad . ODC PDDL 1.0: https://opendatacommons.org/licenses/pddl/1-0/ . Deleted and reference entries excluded. Unknown/unrecognised free-text destinations are kept as received. Country names use the source English spelling.

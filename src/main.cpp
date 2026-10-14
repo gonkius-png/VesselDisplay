@@ -18,8 +18,10 @@
 #include "secrets.h"
 #include "pelyr_ca.h"
 #include "config_portal.h"
+#include "port_names.h"
+#include "eta_format.h"
 
-// VesselDisplay 0.3.3: bildklocka och Pelyr HTTPS.
+// VesselDisplay 0.3.4: bildklocka och Pelyr HTTPS.
 BBEPAPER display;
 static uint8_t* screenBuffer=nullptr;
 constexpr int PREPARATION_SECONDS=70;
@@ -194,7 +196,9 @@ static bool applySnapshot(JsonVariantConst root)
             copyText(s.destination,sizeof(s.destination),st["dest"] | "");
             updateNumber(s,st["length"],s.length,HAS_LENGTH,2000);
             updateNumber(s,st["beam"],s.beam,HAS_BEAM,300);
-            updateNumber(s,st["draught"],s.draught,HAS_DRAUGHT,100);
+            s.fields&=~HAS_DRAUGHT;
+            copyText(s.eta,sizeof(s.eta),st["eta"] | "");
+            s.staticEpoch=parseReception(st["ts"] | "");
             if(s.length==0)s.fields&=~HAS_LENGTH;
             if(s.beam==0)s.fields&=~HAS_BEAM;
             if(s.draught==0)s.fields&=~HAS_DRAUGHT;
@@ -252,7 +256,7 @@ static bool selectedSourcesKnown()
     for(int n=0;n<2 && n<count;n++){
         const Ship& s=ships[selected[n]];
         if(!attribution(s.positionLicense))return false;
-        bool staticShown=s.name[0] || s.destination[0] || (s.fields&(HAS_LENGTH|HAS_BEAM|HAS_DRAUGHT|HAS_TYPE));
+        bool staticShown=s.name[0] || s.destination[0] || s.eta[0] || (s.fields&(HAS_LENGTH|HAS_BEAM|HAS_DRAUGHT|HAS_TYPE));
         if(staticShown && !attribution(s.staticLicense))return false;
     }
     return true;
@@ -343,6 +347,38 @@ static String shipType(uint8_t type)
         case 51:return "Sjöräddningsfartyg";default:return "AIS-typ "+String(type);}
 }
 
+static String destinationText(const char* raw)
+{
+    String original=raw;original.trim();String code;
+    for(unsigned i=0;i<original.length();i++){
+        char c=original[i];if(c==' ')continue;
+        if(c>='a' && c<='z')c-=32;code+=c;
+    }
+    // Fritext behålls; inga hamnar eller resor gissas från flera koder.
+    const PortEntry* port=code.length()==5?findPort(code.c_str()):nullptr;
+    if(!port)return original;
+    const char* name=reinterpret_cast<const char*>(PORT_NAMES+port->offset);
+    return code+" - "+String(name)+", "+PORT_COUNTRIES[port->country];
+}
+
+static void destinationLines(const String& text,int x,int& y,int width)
+{
+    display.setFont(Roboto_Black_16);
+    if(textWidth(boundedText(text))<=width){line(text,x,y,width);y+=42;return;}
+    String part;int consumed=0;
+    while(consumed<int(text.length())){
+        int space=text.indexOf(' ',consumed);
+        int end=space<0?text.length():space;
+        String candidate=text.substring(0,end);
+        if(candidate.length()>70 || textWidth(candidate)>width)break;
+        part=candidate;consumed=space<0?end:space+1;
+    }
+    if(!part.length()){line(text,x,y,width);y+=42;return;}
+    line(part,x,y,width);y+=42;
+    String remaining=text.substring(consumed);remaining.trim();
+    if(remaining.length()){line(remaining,x,y,width);y+=42;}
+}
+
 static void drawShip(const Ship& s,int x,int width,bool single)
 {
     line(s.name[0]?String(s.name):"MMSI "+String(s.mmsi),x,88,width,single?Roboto_Black_32:Roboto_Black_24);
@@ -357,20 +393,17 @@ static void drawShip(const Ship& s,int x,int width,bool single)
             line("Bredd: "+String(s.beam,0)+" m",x,y,width);y+=42;
         }else{line(size,x,y,width);y+=42;}
     }
-    if(s.fields&HAS_SPEED){line("Fart: "+String(s.speed,1)+" knop",x,y,width);y+=42;}
+    String movement;
+    if(s.fields&HAS_SPEED)movement=String(s.speed,1)+" knop";
     if(s.fields&HAS_COURSE){
-        char course[32];snprintf(course,sizeof(course),"Kurs: %03d°",int(lround(s.course))%360);
-        line(course,x,y,width);y+=42;
+        char course[16];snprintf(course,sizeof(course),"%03d°",int(lround(s.course))%360);
+        if(movement.length())movement+=" - ";movement+=course;
     }
-    if(s.destination[0]){
-        String destination="Till: "+String(s.destination);
-        display.setFont(Roboto_Black_16);
-        if(textWidth(destination)>width){line("Till:",x,y,width);y+=42;line(s.destination,x,y,width);y+=42;}
-        else{line(destination,x,y,width);y+=42;}
-    }
-    // Prioriterade uppgifter får plats först. Sekundära rader får aldrig nå foten.
-    if((s.fields&HAS_TYPE) && y<=346){line(shipType(s.type),x,y,width);y+=42;}
-    if((s.fields&HAS_DRAUGHT) && y<=346)line("Djupgående: "+String(s.draught,1)+" m",x,y,width);
+    if(movement.length()){line(movement,x,y,width);y+=42;}
+    if(s.destination[0])destinationLines(destinationText(s.destination),x,y,width);
+    char eta[64];
+    if(y<=346 && formatEta(s.eta,s.staticEpoch,eta,sizeof(eta))){line(eta,x,y,width);y+=42;}
+    if((s.fields&HAS_TYPE) && y<=346)line(shipType(s.type),x,y,width);
 }
 
 static String sourceText(const int* selected,int count)
@@ -542,7 +575,7 @@ static void scheduleSleep()
 void setup()
 {
     Serial.begin(115200);
-    Serial.println("VesselDisplay 0.3.3 startar");
+    Serial.println("VesselDisplay 0.3.4 startar");
     bootMillis=millis();int64_t rawClock=clockUs();
     bool timedWake=esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_TIMER;
     if(!timedWake){
@@ -558,7 +591,7 @@ void setup()
         // Reservera den stora sammanhängande bufferten före TLS/Wi-Fi.
         if(initDisplay()){
             display.fillScreen(BBEP_GRAY3);
-            line("VesselDisplay 0.3.3",30,180,740,Roboto_Black_24);
+            line("VesselDisplay 0.3.4",30,180,740,Roboto_Black_24);
             line("Startar och hämtar tid och fartyg …",30,240,740);
             display.writePlane(PLANE_BOTH);
             display.refresh(REFRESH_FULL,true);display.sleep(DEEP_SLEEP);

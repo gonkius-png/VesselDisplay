@@ -1,11 +1,11 @@
-# VesselDisplay 0.3.3 – uppstart och lokal konfigurering
+# VesselDisplay 0.3.4 – uppstart och lokal konfigurering
 
 TRMNL OG (2-bit), Arduino och PlatformIO på Windows. Dina egna klockbilder behålls. Ingen extern dator behövs under drift.
 
 ## Installera i ditt befintliga projekt
 
 1. Säkerhetskopiera hela projektmappen.
-2. Kopiera paketets fyra filer i `src` till projektets `src`: `main.cpp`, `ship_tracker.h`, `settings_model.h`, `config_portal.h`. Ersätt gamla main.cpp och ship_tracker.h. Kopiera platformio.ini till projektets huvudmapp.
+2. Kopiera paketets sex filer i `src` till projektets `src`: `main.cpp`, `ship_tracker.h`, `settings_model.h`, `config_portal.h`, `port_names.h`, `eta_format.h`. Ersätt gamla main.cpp och ship_tracker.h. Kopiera platformio.ini till projektets huvudmapp.
 3. Behåll `src/clock_text.h`, `src/clock_assets.h`, `include/secrets.h` och `include/pelyr_ca.h`. Paketet innehåller inga ersättningsbilder, API-nycklar eller certifikat.
 4. Kopiera `include/config_password.example.h` till projektets `include`. Byt namn på kopian till **config_password.h**. Ersätt BYT-DETTA-LOSENORD med ditt eget lösenord: 8–63 utskrivbara ASCII-tecken. Behåll citattecknen. Använd inte å, ä eller ö i detta lösenord.
 5. Lägg till `/include/config_password.h` i projektets `.gitignore`. Ladda inte upp lösenordsfilen på GitHub.
@@ -53,14 +53,26 @@ Fullständigt ESP32-bygge och prov på displayen återstår i ditt Windows-proje
 
 Batterimätning, batterivarning, RC-kalibrering och full fabriksåterställning ingår inte i denna version. Minnesgränserna är fortsatt 32 fartyg, åtta källidentifierare och 32 kB per HTTP-svar. Trunkerat svar, full tabell och saknad attribution ger klockläge med felikon. Källangivelsen behålls i halv storlek längst ner till höger.
 
-## Korrigering i 0.3.3
+## Korrigering i 0.3.4
 
 Skärmminnet reserveras före nätverkshämtning för att minska risken för fragmentering. En omedelbar startbild visar versionsnummer innan Wi-Fi/TLS används. Misslyckad skärmallokering avbryter inte längre startens konfigurationsförsök. USB-logg skriver ledigt heapminne före och efter hämtning. Denna ändring adresserar en möjlig orsak till utebliven start i 0.3.0; orsaken är ännu inte bekräftad på hårdvaran.
 
-## Apppartition i 0.3.3
+## Apppartition i 0.3.4
 
-Den uppladdade 0.3.1-binären är 1 348 288 byte, större än standardpartitionens 1 310 720 byte. Byggets storleksrad räknade mindre än den kompletta binären. 0.3.3 använder vessel_partitions.csv med en 2 MiB factory-app på samma startadress 0x10000. NVS ligger kvar på 0x9000 med storlek 0x5000. Wi-Fi och sparade parametrar ska därmed behållas utan flashradering. OTA-uppdatering ingår inte. Kopiera både platformio.ini och vessel_partitions.csv till projektets huvudmapp. Gör PlatformIO Clean, bygg och ladda upp. Fullständigt prov på displayen återstår.
+Den uppladdade 0.3.1-binären är 1 348 288 byte, större än standardpartitionens 1 310 720 byte. Byggets storleksrad räknade mindre än den kompletta binären. 0.3.4 använder vessel_partitions.csv med en 2 MiB factory-app på samma startadress 0x10000. NVS ligger kvar på 0x9000 med storlek 0x5000. Wi-Fi och sparade parametrar ska därmed behållas utan flashradering. OTA-uppdatering ingår inte. Kopiera både platformio.ini och vessel_partitions.csv till projektets huvudmapp. Gör PlatformIO Clean, bygg och ladda upp. Fullständigt prov på displayen återstår.
 
-## Ändringar i 0.3.3
+## Ändringar i 0.3.4
 
 Skärmbufferten behålls genom start, konfigurering och första ordinarie uppdatering i stället för att frigöras och återallokeras efter webbserverns nätverksarbete. Detta adresserar en möjlig orsak till kvarliggande startbild; hårdvarutest återstår. Klockraden använder samma typsnittsstorlek som namnet: Roboto Black 32 vid ett fartyg och 24 vid två. Noteringen om extra fartyg flyttas till övre högra delen för att ge den större tidsraden eget utrymme.
+
+## AIS-presentation i 0.3.4
+
+Djupgåendet visas inte. Fart och kurs kombineras utan rubriker, exempelvis `11.6 knop - 097°`. Saknas en uppgift visas bara den andra.
+
+Destinationshamnen saknar prefixet Till och visas även när den är Norrköping: `SENRK - Norrköping, Sweden` eller `DEKEL - Kiel, Germany`. Ett lokalt register innehåller 17 520 hamnposter från UNECE UN/LOCODE 2024-2, via datasets/un-locode, ODC PDDL 1.0. Registerkällan och CSV-underlaget finns i data. Koder matchas utan hänsyn till stora/små bokstäver och mellanslag. Fritext och okända koder behålls utan gissat hamnnamn. Flera hamnkoder i ett fritextfält tolkas inte som en säker destination. Hamntexten får högst två rader; en alltför lång andra rad avslutas med ellips.
+
+ETA visas när både datum/tid och statiska uppgiftens UTC-mottagningstid är giltiga: `ETA: 16 oktober 14:30`, utan årtal, i svensk lokal tid. AIS saknar årtal. Internt väljs den giltiga kalenderdag i mottagningsåret eller närmast angränsande år som ligger närmast mottagningstiden. Detta är en tolkning, inte ett årtal som API:t uppgett. En passerad men giltig ETA kan visas; den är fartygets rapporterade uppgift, inte en garanti för aktuell ankomst. Saknad eller ogiltig ETA utelämnas. Ingen avgångshamn gissas.
+
+Kopiera alla sex src-filer från detta paket och behåll dina clock_text.h, clock_assets.h, secrets.h, pelyr_ca.h och config_password.h. Behåll den större partitionstabellen från 0.3.2. Ett ändrat fartygsminne rensas genom vanlig omstart efter uppladdning.
+
+Datortester av datum, tidszon, hamnuppslag och layout med riktiga bb_epaper-typsnitt är godkända. Verklig trafik och återgivning på displayen ska kontrolleras efter installation.

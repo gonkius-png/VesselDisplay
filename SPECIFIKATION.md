@@ -93,7 +93,7 @@ Följande uppgifter önskas när de finns tillgängliga och får plats:
 
 Saknade, ogiltiga eller otillgängliga uppgifter utelämnas helt, inklusive rubrik och reserverat radutrymme. Ingen informationsrad ska visa ”Okänd”. Om namnet saknas används ”MMSI” följt av fartygets identifieringsnummer som rubrik. Återstående informationsrader placeras efter varandra med tydligt radavstånd. Fartygsnamnet är större än informationstexten; informationstext och typsnitt måste stödja å, ä och ö utan överlappande rader. Ett fartyg använder större namntext än tvåkolumnsläget. Sekundära uppgifter som inte får plats utelämnas; inga växlande informationssidor används.
 
-Längd, bredd och djupgående får visas i meter när de finns. Fartygstyp översätts till svenska när den kan identifieras. Noll knop är en giltig uppgift. DWT, avgångshamn och faktisk last ska inte gissas eller ersättas med andra mått. ETA ska inte visas som en säker kalenderdag om årtal eller aktualitet inte kan fastställas.
+Längd och bredd får visas i meter när de finns. Djupgående ska inte visas. Fartygstyp översätts till svenska när den kan identifieras. Noll knop är en giltig uppgift. DWT, avgångshamn och faktisk last ska inte gissas eller ersättas med andra mått. ETA visas utan årtal, i svensk lokal tid, när AIS-datumet och mottagningstiden kan tolkas. Den är rapporterad, inte garanterad aktuell.
 
 Rubriker och beskrivande text ska vara svenska. Fartygsnamn och hamnnamn behålls som i datakällan. Namn som inte får plats på en rad kapas i slutet och avslutas med ”…”, utan radbrytning eller minskad textstorlek.
 
@@ -254,3 +254,14 @@ Version 0.3.1 visar en kort startbild före första hämtningen, reserverar skä
 Version 0.3.2 använder en 2 MiB factory-app i stället för standardens 1,25 MiB OTA-app, eftersom den verkliga uppladdade binären överskred den gamla partitionen. NVS-adress och storlek behålls. USB-installation används fortsatt; OTA ingår inte. Bootproblemet ska verifieras efter uppdatering av partitionstabellen.
 
 Version 0.3.3 behåller skärmbufferten genom konfigureringen så att den inte behöver återallokeras efter nätverkets stängning. Noteringen om ytterligare fartyg visas uppe till höger för att ge den större klockraden utrymme. Kvarliggande startbild i 0.3.2 behöver verifieras efter ändringen; återallokering är en misstänkt orsak, inte en bekräftad diagnos.
+
+### Beslut för AIS-presentation, version 0.3.4
+
+- Djupgående tas bort från presentationen.
+- Fart och kurs visas på samma rad utan rubriker: 11.6 knop - 097°. Saknad uppgift utelämnas.
+- Destinationshamn visas utan Till-prefix; Norrköping ska också visas. Ingen avgångshamn visas eller härleds eftersom Pelyr inte erbjuder ett sådant fält.
+- UN/LOCODE-koder kompletteras från lokalt hamnregister med namn och engelskt landnamn: SENRK - Norrköping, Sweden; DEKEL - Kiel, Germany. Okänd kod/fritext behålls. Hamntext får två rader med ellips på för lång andra rad.
+- ETA prioriteras före fartygstyp och visas exempelvis ETA: 16 oktober 14:30, utan årtal, i svensk lokal tid. AIS-fältet är månad/dag/tid i UTC. Året väljs internt genom närmaste giltiga datum relativt statiska postens mottagningstid, bland mottagningsåret och dess grannår. Saknad/ogiltig ETA eller mottagningstid utelämnas; passerad giltig rapporterad ETA kan visas.
+- Källangivelse för statiska uppgifter krävs även om enbart ETA visas.
+
+Dessa presentationsbeslut ersätter äldre önskemål om avgångshamn och djupgående i avsnitt 4 och 8. Hamnregister: UNECE UN/LOCODE 2024-2 via datasets/un-locode, ODC PDDL 1.0. 17 520 hamnposter. Datortester för ETA, årsskifte, UTC/lokal datumgräns, vinter-/sommartid, saknade/ogiltiga värden, Norrköping/Kiel och layout är godkända. Hårdvarutest återstår.
