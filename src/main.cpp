@@ -19,7 +19,7 @@
 #include "pelyr_ca.h"
 #include "config_portal.h"
 
-// VesselDisplay 0.3.2: bildklocka och Pelyr HTTPS.
+// VesselDisplay 0.3.3: bildklocka och Pelyr HTTPS.
 BBEPAPER display;
 static uint8_t* screenBuffer=nullptr;
 constexpr int PREPARATION_SECONDS=70;
@@ -509,8 +509,8 @@ static void renderPresentation(time_t shownSlot,bool startup)
             drawShip(ships[selected[1]],416,364,false);
             display.drawLine(400,38,400,372,BBEP_GRAY0);
         }
-        if(count>2)line(String(count-2)+" ytterligare fartyg",20,378,756,Roboto_Black_10);
-        line(trustedTime?timePhrase(shown):"Displayen vet inte vad klockan är.",20,414,756);
+        if(count>2)line(String(count-2)+" ytterligare fartyg",416,23,330,Roboto_Black_10);
+        line(trustedTime?timePhrase(shown):"Displayen vet inte vad klockan är.",20,438,756,count==1?Roboto_Black_32:Roboto_Black_24);
         if(!drawAttribution(footer)){
             dataOk=false;
             if(trustedTime)drawSwedishClock(display,shown);
@@ -528,7 +528,7 @@ static void renderPresentation(time_t shownSlot,bool startup)
     }
     lastUpdateMono=monoMs();
     display.writePlane(PLANE_BOTH);display.refresh(REFRESH_FULL,true);display.sleep(DEEP_SLEEP);
-    free(screenBuffer);screenBuffer=nullptr;
+    // Behåll bufferten genom portal och nästa bild; deep sleep återställer heapen.
 }
 
 static void scheduleSleep()
@@ -542,7 +542,7 @@ static void scheduleSleep()
 void setup()
 {
     Serial.begin(115200);
-    Serial.println("VesselDisplay 0.3.2 startar");
+    Serial.println("VesselDisplay 0.3.3 startar");
     bootMillis=millis();int64_t rawClock=clockUs();
     bool timedWake=esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_TIMER;
     if(!timedWake){
@@ -558,7 +558,7 @@ void setup()
         // Reservera den stora sammanhängande bufferten före TLS/Wi-Fi.
         if(initDisplay()){
             display.fillScreen(BBEP_GRAY3);
-            line("VesselDisplay 0.3.2",30,180,740,Roboto_Black_24);
+            line("VesselDisplay 0.3.3",30,180,740,Roboto_Black_24);
             line("Startar och hämtar tid och fartyg …",30,240,740);
             display.writePlane(PLANE_BOTH);
             display.refresh(REFRESH_FULL,true);display.sleep(DEEP_SLEEP);

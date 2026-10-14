@@ -99,7 +99,7 @@ Rubriker och beskrivande text ska vara svenska. Fartygsnamn och hamnnamn behåll
 
 Avgångs- och ankomsttider visas i svensk lokal tid med datum och numerisk tid i 24-timmarsformat, exempelvis ”12 oktober 14:30”. Avståndet till displayen ska inte visas.
 
-Tiden visas i svensk klartext på en rad längst ner, med samma försprång som i klockläget. Texten är mindre än i klockläget men ska fortfarande vara läsbar på avsett avstånd. Noteringen om ytterligare fartyg ska inte krocka med tidsraden.
+Tiden visas i svensk klartext på en rad längst ner, med samma försprång som i klockläget. Texten använder samma typsnittsstorlek som fartygsnamnet: Roboto Black 32 vid ett fartyg och 24 vid två fartyg. Noteringen om ytterligare fartyg ska inte krocka med tidsraden.
 
 Klockraden och källangivelsen har egna utrymmen längst ner. Källangivelsen hämtas från datakällans aktuella källregister och visas för alla källor som ingår i de visade uppgifterna. Textens bredd och höjd ska vara hälften av version 0.2.0 (Roboto Black 10 skalat 1:2 med fyra gråtoner). Texten högerställs allra längst ner till höger, utan marginal mot högerkant eller nederkant. Den får brytas på flera rader men inte kapas så att attribution saknas. Den källangivelse som erhölls i användarens Pelyr-test var ”AIS data from Pelyr (pelyr.com), Pelyr Data Licence 1.2”.
 
@@ -252,3 +252,5 @@ Version 0.3.0 har datortestats för urval, inställningsgränser, schema och por
 Version 0.3.1 visar en kort startbild före första hämtningen, reserverar skärmminnet före TLS och öppnar fortfarande konfigurering efter misslyckad skärmallokering. Rapporterad utebliven start i 0.3.0 utreds; minnesorsaken är en hypotes som behöver verifieras på displayen.
 
 Version 0.3.2 använder en 2 MiB factory-app i stället för standardens 1,25 MiB OTA-app, eftersom den verkliga uppladdade binären överskred den gamla partitionen. NVS-adress och storlek behålls. USB-installation används fortsatt; OTA ingår inte. Bootproblemet ska verifieras efter uppdatering av partitionstabellen.
+
+Version 0.3.3 behåller skärmbufferten genom konfigureringen så att den inte behöver återallokeras efter nätverkets stängning. Noteringen om ytterligare fartyg visas uppe till höger för att ge den större klockraden utrymme. Kvarliggande startbild i 0.3.2 behöver verifieras efter ändringen; återallokering är en misstänkt orsak, inte en bekräftad diagnos.
