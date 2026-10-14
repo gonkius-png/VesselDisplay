@@ -49,7 +49,7 @@ int main(){
    token=responseBody.substr(start,responseBody.find("'",start)-start);
    w.argsMap={{"token",token},{"lat","58.638306"},{"lon","16.630469"},{"radius","4"},{"residence","60"},
     {"start","22:00"},{"end","07:00"},{"interval","15"},{"advance","60"},{"fetch","60"},
-    {"ntp","pool.ntp.org"},{"ssid",""},{"wifiPwd",""},{"key",""},{"apName","VesselDisplay"},{"apPwd",""}};
+    {"calibration","4"},{"ntp","pool.ntp.org"},{"ssid",""},{"wifiPwd",""},{"key",""},{"apName","VesselDisplay"},{"apPwd",""}};
   }else if(step==1){w.argsMap["token"]="wrong";w.routes[{"/save",HTTP_POST}]();assert(responseCode==403 && writes==0);}
   else if(step==2){w.argsMap["token"]=token;w.argsMap["interval"]="25";w.routes[{"/save",HTTP_POST}]();assert(responseCode==400 && writes==0);}
   else if(step==3){w.argsMap["interval"]="15";w.argsMap["apPwd"]="new-private-password";

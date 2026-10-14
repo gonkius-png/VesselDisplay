@@ -10,6 +10,8 @@ static time_t at(int hour,int minute,int second=0){
 int main(){
  setenv("TZ","CET-1CEST,M3.5.0,M10.5.0/3",1);tzset();
  NumericSettings s;assert(validNumbers(s));
+ assert(s.calibrationHours==4);s.calibrationHours=0;assert(!validNumbers(s));
+ s.calibrationHours=25;assert(!validNumbers(s));s.calibrationHours=4;
  assert(nextConfiguredSlot(s,at(14,42)+60)==at(14,45));
  assert(nextConfiguredSlot(s,at(14,44)+60)==at(14,50));
  assert(nextConfiguredSlot(s,at(22,1)+60)==at(22,15));

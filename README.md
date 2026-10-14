@@ -1,11 +1,11 @@
-# VesselDisplay 0.3.4 – uppstart och lokal konfigurering
+# VesselDisplay 0.3.5 – uppstart och lokal konfigurering
 
 TRMNL OG (2-bit), Arduino och PlatformIO på Windows. Dina egna klockbilder behålls. Ingen extern dator behövs under drift.
 
 ## Installera i ditt befintliga projekt
 
 1. Säkerhetskopiera hela projektmappen.
-2. Kopiera paketets sex filer i `src` till projektets `src`: `main.cpp`, `ship_tracker.h`, `settings_model.h`, `config_portal.h`, `port_names.h`, `eta_format.h`. Ersätt gamla main.cpp och ship_tracker.h. Kopiera platformio.ini till projektets huvudmapp.
+2. Kopiera paketets sju filer i `src` till projektets `src`: `main.cpp`, `ship_tracker.h`, `settings_model.h`, `config_portal.h`, `port_names.h`, `eta_format.h`, `rc_clock.h`. Ersätt gamla main.cpp och ship_tracker.h. Kopiera platformio.ini till projektets huvudmapp.
 3. Behåll `src/clock_text.h`, `src/clock_assets.h`, `include/secrets.h` och `include/pelyr_ca.h`. Paketet innehåller inga ersättningsbilder, API-nycklar eller certifikat.
 4. Kopiera `include/config_password.example.h` till projektets `include`. Byt namn på kopian till **config_password.h**. Ersätt BYT-DETTA-LOSENORD med ditt eget lösenord: 8–63 utskrivbara ASCII-tecken. Behåll citattecknen. Använd inte å, ä eller ö i detta lösenord.
 5. Lägg till `/include/config_password.h` i projektets `.gitignore`. Ladda inte upp lösenordsfilen på GitHub.
@@ -49,9 +49,9 @@ Dina fungerande clock_text.h och clock_assets.h ska behållas. För framtida bil
 
 Datortester har verifierat fartygsurval, tillfälligt SVEA-undantag, ankringsfilter, giltiga parametrar, dag/nattschema, fryst sluttid och femminutersreserv vid saknad NTP. Formuläret har testats med simulerade Wi-Fi-/webb-/NVS-anrop: fältvalidering, tokenkontroll, HTML-escaping, hemligheter som inte visas, sparande och avstängning av radion. Mocktestet verifierar inte verklig radio, flashlagring eller ArduinoJson.
 
-Fullständigt ESP32-bygge och prov på displayen återstår i ditt Windows-projekt. Kontrollera att nätverket kommer upp, sidan går att nå, sparade värden finns kvar efter omstart, nätverket stängs och SVEA döljs vid nästa bild. Testa därefter återgång till normal dvala. Den extra startbilden och första schemauppdateringen får ligga mindre än fem minuter från varandra; vanlig drift behåller femminutersspärren.
+Fullständigt ESP32-bygge och prov på displayen återstår i ditt Windows-projekt. Kontrollera att nätverket kommer upp, sidan går att nå, sparade värden finns kvar efter omstart, nätverket stängs och SVEA döljs vid nästa bild. Testa därefter återgång till normal dvala. Den extra startbilden och första schemauppdateringen får ligga mindre än fem minuter från varandra. Vanlig drift följer tidsfrasernas femminuters-/nattschema; faktisk bildtid varierar med väckningsfel och hämtningstid. Ingen väntespärr håller enheten vaken till exakt bildtid.
 
-Batterimätning, batterivarning, RC-kalibrering och full fabriksåterställning ingår inte i denna version. Minnesgränserna är fortsatt 32 fartyg, åtta källidentifierare och 32 kB per HTTP-svar. Trunkerat svar, full tabell och saknad attribution ger klockläge med felikon. Källangivelsen behålls i halv storlek längst ner till höger.
+Batterimätning, batterivarning och full fabriksåterställning ingår inte i denna version. Minnesgränserna är fortsatt 32 fartyg, åtta källidentifierare och 32 kB per HTTP-svar. Trunkerat svar, full tabell och saknad attribution ger klockläge med felikon. Källangivelsen behålls i halv storlek längst ner till höger.
 
 ## Korrigering i 0.3.4
 
@@ -73,6 +73,22 @@ Destinationshamnen saknar prefixet Till och visas även när den är Norrköping
 
 ETA visas när både datum/tid och statiska uppgiftens UTC-mottagningstid är giltiga: `ETA: 16 oktober 14:30`, utan årtal, i svensk lokal tid. AIS saknar årtal. Internt väljs den giltiga kalenderdag i mottagningsåret eller närmast angränsande år som ligger närmast mottagningstiden. Detta är en tolkning, inte ett årtal som API:t uppgett. En passerad men giltig ETA kan visas; den är fartygets rapporterade uppgift, inte en garanti för aktuell ankomst. Saknad eller ogiltig ETA utelämnas. Ingen avgångshamn gissas.
 
-Kopiera alla sex src-filer från detta paket och behåll dina clock_text.h, clock_assets.h, secrets.h, pelyr_ca.h och config_password.h. Behåll den större partitionstabellen från 0.3.2. Ett ändrat fartygsminne rensas genom vanlig omstart efter uppladdning.
+Kopiera alla sju src-filer från detta paket och behåll dina clock_text.h, clock_assets.h, secrets.h, pelyr_ca.h och config_password.h. Behåll den större partitionstabellen från 0.3.2. Ett ändrat fartygsminne rensas genom vanlig omstart efter uppladdning.
 
 Datortester av datum, tidszon, hamnuppslag och layout med riktiga bb_epaper-typsnitt är godkända. Verklig trafik och återgivning på displayen ska kontrolleras efter installation.
+
+## Tid och RC-kalibrering i 0.3.5
+
+NTP begärs vid varje timeruppvaknande innan AIS hämtas. Displayen väcks vid det angivna försprånget, normalt en minut före tidsfrasen, och uppdateras direkt när hämtningen är klar. Därefter går den i djup dvala. Den extra förberedelsemarginalen på 70 sekunder och väntan i lätt dvala efter normal hämtning har tagits bort. Exempel: väckning omkring 14:44, färdig hämtning 14:44:02, bilden visar 14:45.
+
+RC-timerns korrigering räknas om vid första giltiga timeruppvaknandet efter uppstart och sedan när minst kalibreringsintervallet har gått. Standard fyra timmar; konfigureringen tillåter 1–24 timmar. Gamla sparade inställningar som saknar parametern får standardvärdet utan att andra värden förloras. NTP rättar aktuell tid även mellan kalibreringstillfällena.
+
+Före djup dvala sparas UTC-start, förväntad väckning och det faktiskt programmerade timerintervallet. NTP-callbackens UTC-tid minskas med esp_timer-tiden sedan boot för att uppskatta faktisk väckningstid. Nätverksväntan räknas därför inte som RC-drift. esp_timer börjar tidigt i appstarten; bootloaderns korta starttid kan ge en liten systematisk avvikelse som behöver verifieras på hårdvaran.
+
+Ny timerfaktor är programmerat intervall / uppmätt faktisk sovtid. Exempel: en 240-sekunderstimer som tar 245 verkliga sekunder ger faktor 240/245; nästa önskade sovtid multipliceras med denna faktor. Faktorn sparas i RTC-minne mellan dvalaperioder och återställs vid omstart.
+
+Kalibrering kräver lyckad NTP både före föregående dvala och vid aktuell väckning. Mätningar kortare än 30 sekunder eller faktorer utanför 0,8–1,2 avvisas. Vid saknad NTP/ogiltigt prov behålls föregående faktor och förfallen kalibrering provas igen vid följande väckningar. Aktuell tid kan vid NTP-fel fortsätta med intern klocka och varningssymbol.
+
+Funktionen försöker inte vänta ut en för tidig väckning efter hämtningen. En alltför sen väckning som missat hela tidsfrasintervallet använder aktuell tidsfras. Samma tidsfras schemaläggs inte igen efter en tidig väckning. Konfigurationsfönstret efter omstart stänger fortfarande vid sin frysta klockgräns; ändrat kalibreringsintervall förlänger det inte.
+
+Datorprov är godkända för långsam/snabb timer, borttagen nätverksväntan, 1-/4-timmarsintervall, ogiltiga mätningar, återförsök och formulärsparande. Fullständigt ESP32-bygge samt väckningsprecision och energibesparing på displayen återstår. USB-loggen skriver väckningsfel, ny faktor vid kalibrering och nästa timerintervall. Inga nycklar eller lösenord loggas.

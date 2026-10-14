@@ -114,7 +114,7 @@ Skärmen ska uppdateras före den schemalagda tidpunkt vars tid visas. Försprå
 
 Samma försprång används i fartygslägets tidsrad. Det påverkar inte faktisk NTP-tid, fartygens vistelsetid eller deras avgångs- och ankomsttider.
 
-Displayen ska vakna strax före den planerade skärmuppdateringen för att hinna synkronisera tid och hämta data. Om förberedelserna blir klara tidigare får innehållet visas direkt. Det ska dock alltid vara minst fem minuter mellan skärmuppdateringar.
+Displayen ska vakna vid det inställda försprånget, normalt en minut före tidsfrasen. Den hämtar NTP och AIS och uppdaterar skärmen direkt när allt är klart, varefter djup dvala börjar. Ingen ytterligare 70-sekundersmarginal eller väntan till exakt bildtid används. Normal schemakadens är fem minuter eller nattintervallet, men faktisk tid mellan bilder kan variera med väckningsfel och nätverkslatens. Den tidigare absoluta femminutersspärren ersätts av detta direkta uppdateringsbeteende.
 
 Upptäckt av fartyg får dröja till nästa uppdatering, normalt upp till fem minuter och under natten upp till det konfigurerade nattintervallet.
 
@@ -124,7 +124,7 @@ Upptäckt av fartyg får dröja till nästa uppdatering, normalt upp till fem mi
 
 Displayen ska normalt vara i dvala och väckas med den inbyggda RC-klockan. Vid varje uppvaknande ska aktuell tid kontrolleras via NTP. Standardserver är `pool.ntp.org` och servern ska vara konfigurerbar.
 
-Varje lyckad NTP-kontroll ska användas för att mäta RC-klockans tidsfel och kalibrera nästa dvalaintervall. Korrigeringen ska anpassas vid varje uppvaknande. Acceptabel väckningsprecision efter kalibrering är ±10 sekunder från den planerade uppvakningstidpunkten.
+NTP kontrolleras vid varje timeruppvaknande och rättar aktuell tid. RC-timerns korrigering räknas om vid första giltiga timeruppvaknandet efter uppstart och därefter normalt var fjärde timme. Intervallet är justerbart 1–24 timmar på konfigurationssidan. Kalibreringen jämför förväntad väckning med väckningstid uppskattad från NTP-svaret minus förfluten esp_timer-tid sedan boot. Timerfaktorn beräknas som programmerad tid dividerat med verklig uppmätt sovtid och multipliceras med nästa önskade intervall. Acceptabel väckningsprecision efter kalibrering är ±10 sekunder från den planerade uppvakningstidpunkten.
 
 Kalibreringen ska behållas mellan dvalaperioder men behöver inte sparas beständigt över omstart eller urladdat batteri.
 
@@ -179,6 +179,7 @@ Alla justerbara användarparametrar ska finnas på sidan:
 | Nattintervall | 15 minuter; 5, 10, 15, 20, 30 eller 60 minuter |
 | Försprång för skärmuppdatering | 60 sekunder; sidan tillåter 0–120 sekunder |
 | NTP-server | pool.ntp.org |
+| RC-kalibreringsintervall | Fyra timmar; 1–24 timmar |
 | Tidsgräns för anslutning och datahämtning | 60 sekunder; sidan tillåter 10–60 sekunder |
 | Konfigurationsnätverkets namn och lösenord | VesselDisplay och lokalt valt lösenord |
 
@@ -190,7 +191,7 @@ Konfigurationsfönstrets sluttid bestäms av nästa schemalagda displayuppdateri
 
 Vid stängning läses sparade ändringar, data hämtas och en ny presentation visas utan SVEA-undantag. Därefter återgår enheten till vanlig självständig drift och dvala. Nätverks- och e-pappersarbete innebär att bilden kan visas en kort stund efter själva stängningen. Ändrat namn/lösenord för konfigurationsnätverket börjar användas vid nästa uppstart. Nya schemaändringar används för följande uppdateringar; de påverkar inte det redan öppnade fönstrets sluttid.
 
-En direkt extra startpresentation och dess första schemalagda uppdatering får ligga mindre än fem minuter från varandra. I normal drift gäller fortsatt femminutersspärren. Aktivering via extra knapp och fabriksåterställning återstår att implementera; de ingår inte i version 0.3.0.
+En direkt extra startpresentation och dess första schemalagda uppdatering får ligga mindre än fem minuter från varandra. I normal drift gäller från 0.3.5 direkt uppdatering efter hämtning enligt tidsfrasernas schema, utan väntespärr. Aktivering via extra knapp och fabriksåterställning återstår att implementera; de ingår inte i version 0.3.0.
 
 ## 10. Acceptanskriterier
 
@@ -265,3 +266,5 @@ Version 0.3.3 behåller skärmbufferten genom konfigureringen så att den inte b
 - Källangivelse för statiska uppgifter krävs även om enbart ETA visas.
 
 Dessa presentationsbeslut ersätter äldre önskemål om avgångshamn och djupgående i avsnitt 4 och 8. Hamnregister: UNECE UN/LOCODE 2024-2 via datasets/un-locode, ODC PDDL 1.0. 17 520 hamnposter. Datortester för ETA, årsskifte, UTC/lokal datumgräns, vinter-/sommartid, saknade/ogiltiga värden, Norrköping/Kiel och layout är godkända. Hårdvarutest återstår.
+
+Version 0.3.5 inför RC-timerkalibrering och direkt uppdatering efter hämtning. Kalibreringen kräver betrodd NTP-tid både före dvala och vid aktuell väckning. Ogiltigt eller uteblivet prov behåller korrigeringen och förfallen kalibrering provas igen. Sovtider under 30 sekunder och faktorer utanför 0,8–1,2 används inte för ny kalibrering. esp_timer börjar i tidig appstart; bootloaderns korta uppstartstid kan påverka mätningen något och ska verifieras på hårdvaran. Faktor och senaste kalibrering behålls i RTC-minne men återställs vid omstart. Datorprov för kalibreringsmatematiken, schemavalideringen och portalsparandet är godkända; fullständigt ESP32-bygge, ±10-sekundersmålet och energibesparingen återstår att verifiera på displayen.

@@ -11,6 +11,7 @@
 #include <Fonts/Roboto_Black_32.h>
 #include <esp_sleep.h>
 #include <esp_sntp.h>
+#include <esp_timer.h>
 #include <sys/time.h>
 #include <time.h>
 #include "clock_text.h"
@@ -20,11 +21,15 @@
 #include "config_portal.h"
 #include "port_names.h"
 #include "eta_format.h"
+#include "rc_clock.h"
 
-// VesselDisplay 0.3.4: bildklocka och Pelyr HTTPS.
+// VesselDisplay 0.3.5: bildklocka och Pelyr HTTPS.
 BBEPAPER display;
 static uint8_t* screenBuffer=nullptr;
-constexpr int PREPARATION_SECONDS=70;
+RTC_DATA_ATTR RcClock rcClock;
+RTC_DATA_ATTR time_t lastShownSlot=0;
+static bool timerWake=false;
+static volatile int64_t ntpUtcUs=0,ntpAwakeUs=0;
 constexpr size_t MAX_RESPONSE_BYTES=32768;
 
 struct Source {char id[8];char attribution[160];};
@@ -46,7 +51,13 @@ static int lastHttpStatus=0;
 
 static uint64_t monoMs(){return bootMono+uint32_t(millis()-bootMillis);}
 static int64_t clockUs(){timeval t;gettimeofday(&t,nullptr);return int64_t(t.tv_sec)*1000000LL+t.tv_usec;}
-static void onTimeSync(timeval*){receivedNtp=true;}
+static void onTimeSync(timeval* t)
+{
+    // esp_timer startas tidigt vid boot och fortsätter under nätverksväntan.
+    ntpAwakeUs=esp_timer_get_time();
+    ntpUtcUs=int64_t(t->tv_sec)*1000000LL+t->tv_usec;
+    __sync_synchronize();receivedNtp=true;
+}
 
 static void lowPowerPause(uint32_t ms)
 {
@@ -67,7 +78,12 @@ static void sleepFor(long long seconds)
 {
     if(seconds<1)seconds=1;
     savedMono=monoMs();sleepStartedClockUs=clockUs();
-    esp_sleep_enable_timer_wakeup(uint64_t(seconds)*1000000ULL);
+    int64_t desired=int64_t(seconds)*1000000LL;
+    rcClock.sleepStartUtcUs=sleepStartedClockUs;
+    rcClock.expectedWakeUtcUs=sleepStartedClockUs+desired;
+    rcClock.loadedTimerUs=correctedTimerUs(rcClock,desired);
+    rcClock.sleepReferenceTrusted=trustedTime && receivedNtp;
+    esp_sleep_enable_timer_wakeup(uint64_t(rcClock.loadedTimerUs));
     esp_deep_sleep_start();
 }
 
@@ -519,7 +535,17 @@ static void collectData()
         uint32_t ntpDeadline=millis()+10000;if(ntpDeadline>deadline)ntpDeadline=deadline;
         while(!receivedNtp && millis()<ntpDeadline)delay(50);
     }
-    if(receivedNtp)trustedTime=true;
+    // Frys NTP-provet: ingen senare bakgrundssynk får ändra kalibreringsmätningen.
+    sntp_stop();
+    if(receivedNtp){
+        __sync_synchronize();trustedTime=true;
+        if(timerWake){
+            int64_t stamp=ntpUtcUs,awake=ntpAwakeUs;
+            Serial.printf("Väckningsfel: %.3f s\n",double(stamp-awake-rcClock.expectedWakeUtcUs)/1000000.0);
+            if(calibrateRc(rcClock,stamp,awake,config.numbers.calibrationHours))
+                Serial.printf("RC kalibrerad: faktor %.8f\n",rcClock.factor);
+        }
+    }
     dataOk=wifiOk && trustedTime && fetchPelyr(deadline);
     WiFi.mode(WIFI_OFF);
 }
@@ -559,7 +585,7 @@ static void renderPresentation(time_t shownSlot,bool startup)
             : "Konfiguration: lägg in lösenord i config_password.h.";
         line(hint,12,21,776,Roboto_Black_10);
     }
-    lastUpdateMono=monoMs();
+    lastUpdateMono=monoMs();if(trustedTime)lastShownSlot=shownSlot;
     display.writePlane(PLANE_BOTH);display.refresh(REFRESH_FULL,true);display.sleep(DEEP_SLEEP);
     // Behåll bufferten genom portal och nästa bild; deep sleep återställer heapen.
 }
@@ -568,19 +594,32 @@ static void scheduleSleep()
 {
     if(!trustedTime){plannedSlot=0;sleepFor(300);}
     time_t now=time(nullptr);
-    plannedSlot=nextSlot(now+config.numbers.advanceSeconds);
-    sleepFor(plannedSlot-config.numbers.advanceSeconds-PREPARATION_SECONDS-now);
+    time_t after=now+config.numbers.advanceSeconds;
+    if(lastShownSlot>after)after=lastShownSlot; // upprepa inte samma slot efter tidig väckning
+    plannedSlot=nextSlot(after);
+    int64_t start=clockUs();
+    int64_t target=(int64_t(plannedSlot)-config.numbers.advanceSeconds)*1000000LL;
+    int64_t desired=target-start;if(desired<1000000)desired=1000000;
+    savedMono=monoMs();sleepStartedClockUs=start;
+    rcClock.sleepStartUtcUs=start;rcClock.expectedWakeUtcUs=start+desired;
+    rcClock.loadedTimerUs=correctedTimerUs(rcClock,desired);
+    rcClock.sleepReferenceTrusted=receivedNtp;
+    Serial.printf("Dvala: verkligt mål %.3f s, timer %.3f s, faktor %.8f\n",
+        double(desired)/1000000.0,double(rcClock.loadedTimerUs)/1000000.0,rcClock.factor);
+    esp_sleep_enable_timer_wakeup(uint64_t(rcClock.loadedTimerUs));
+    esp_deep_sleep_start();
 }
 
 void setup()
 {
     Serial.begin(115200);
-    Serial.println("VesselDisplay 0.3.4 startar");
+    Serial.println("VesselDisplay 0.3.5 startar");
     bootMillis=millis();int64_t rawClock=clockUs();
-    bool timedWake=esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_TIMER;
+    bool timedWake=esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_TIMER;timerWake=timedWake;
     if(!timedWake){
         trustedTime=false;plannedSlot=0;lastUpdateMono=0;savedMono=0;sleepStartedClockUs=0;sourcesCheckedAt=0;
         memset(ships,0,sizeof(ships));memset(sources,0,sizeof(sources));
+        rcClock=RcClock{};lastShownSlot=0;
     }
     int64_t slept=timedWake && sleepStartedClockUs ? rawClock-sleepStartedClockUs : 0;
     if(slept<0)slept=0;bootMono=savedMono+uint64_t(slept/1000);
@@ -591,7 +630,7 @@ void setup()
         // Reservera den stora sammanhängande bufferten före TLS/Wi-Fi.
         if(initDisplay()){
             display.fillScreen(BBEP_GRAY3);
-            line("VesselDisplay 0.3.4",30,180,740,Roboto_Black_24);
+            line("VesselDisplay 0.3.5",30,180,740,Roboto_Black_24);
             line("Startar och hämtar tid och fartyg …",30,240,740);
             display.writePlane(PLANE_BOTH);
             display.refresh(REFRESH_FULL,true);display.sleep(DEEP_SLEEP);
@@ -621,31 +660,16 @@ void setup()
         scheduleSleep();
     }
     allowSvea=false;
-    time_t now=time(nullptr);
-    if(trustedTime){
-        if(!plannedSlot || now>=plannedSlot)plannedSlot=nextSlot(now+config.numbers.advanceSeconds);
-        time_t updateAt=plannedSlot-config.numbers.advanceSeconds;
-        if(updateAt-now>PREPARATION_SECONDS)sleepFor(updateAt-PREPARATION_SECONDS-now);
-    }
-    // Håll även timeruppvaknandets skärmbuffert fri från TLS-fragmentering.
+    // NTP och AIS vid varje timeruppvaknande, även om väckningen är tidig/sen.
     if(!screenBuffer)screenBuffer=static_cast<uint8_t*>(malloc(800*480/4));
     collectData();
     if(trustedTime){
-        if(!plannedSlot)plannedSlot=nextSlot(time(nullptr)+config.numbers.advanceSeconds);
-        time_t updateAt=plannedSlot-config.numbers.advanceSeconds;
-        while(time(nullptr)<updateAt){
-            long long left=updateAt-time(nullptr);
-            lowPowerPause(left>1?uint32_t((left-1)*1000):50);
-        }
+        time_t now=time(nullptr);
+        // Mycket sen väckning: visa aktuell tidsfras i stället för en gammal slot.
+        if(!plannedSlot || now>=nextSlot(plannedSlot))
+            plannedSlot=currentConfiguredSlot(config.numbers,now+config.numbers.advanceSeconds);
     }
-    if(lastUpdateMono)while(true){
-        uint64_t elapsed=monoMs()-lastUpdateMono;
-        if(elapsed>=300000ULL)break;
-        uint64_t left=300000ULL-elapsed;
-        lowPowerPause(left>1000?uint32_t(left-500):50);
-    }
-    if(trustedTime && time(nullptr)>=plannedSlot)scheduleSleep();
-    renderPresentation(plannedSlot,false);
+    renderPresentation(plannedSlot,false); // ingen väntan till exakt skärmtid
     scheduleSleep();
 }
 

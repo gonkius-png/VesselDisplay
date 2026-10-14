@@ -6,7 +6,7 @@
 struct NumericSettings {
     double latitude=58.638306, longitude=16.630469, radiusKm=4.0;
     int residenceMinutes=60, nightStart=22*60, nightEnd=7*60;
-    int nightInterval=15, advanceSeconds=60, fetchSeconds=60;
+    int nightInterval=15, advanceSeconds=60, fetchSeconds=60, calibrationHours=4;
 };
 static bool validNumbers(const NumericSettings& s)
 {
@@ -18,7 +18,7 @@ static bool validNumbers(const NumericSettings& s)
         s.nightStart!=s.nightEnd && s.nightInterval>=5 && s.nightInterval<=60 &&
         s.nightInterval%5==0 && 60%s.nightInterval==0 &&
         s.advanceSeconds>=0 && s.advanceSeconds<=120 &&
-        s.fetchSeconds>=10 && s.fetchSeconds<=60;
+        s.fetchSeconds>=10 && s.fetchSeconds<=60 && s.calibrationHours>=1 && s.calibrationHours<=24;
 }
 static int intervalFor(const NumericSettings& s,const tm& t)
 {

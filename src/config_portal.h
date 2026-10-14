@@ -45,7 +45,7 @@ static bool validDeviceSettings(const DeviceSettings& s,bool requirePassword)
 }
 static void settingsToJson(const DeviceSettings& s,JsonDocument& d)
 {
-    d["version"]=1;
+    d["version"]=1;d["calibrationHours"]=s.numbers.calibrationHours;
     d["lat"]=s.numbers.latitude;d["lon"]=s.numbers.longitude;d["radius"]=s.numbers.radiusKm;
     d["residence"]=s.numbers.residenceMinutes;d["start"]=s.numbers.nightStart;d["end"]=s.numbers.nightEnd;
     d["interval"]=s.numbers.nightInterval;d["advance"]=s.numbers.advanceSeconds;d["fetch"]=s.numbers.fetchSeconds;
@@ -70,6 +70,7 @@ static void loadConfiguration()
             candidate.numbers.nightInterval=d["interval"] | s.numbers.nightInterval;
             candidate.numbers.advanceSeconds=d["advance"] | s.numbers.advanceSeconds;
             candidate.numbers.fetchSeconds=d["fetch"] | s.numbers.fetchSeconds;
+            candidate.numbers.calibrationHours=d["calibrationHours"] | s.numbers.calibrationHours;
             candidate.wifiSsid=d["ssid"].as<String>();candidate.wifiPassword=d["wifiPwd"].as<String>();
             candidate.apiKey=d["key"] | s.apiKey;candidate.apName=d["apName"] | s.apName;
             candidate.apPassword=d["apPwd"] | s.apPassword;candidate.ntpHost=d["ntp"] | s.ntpHost;
@@ -158,6 +159,7 @@ static void runConfigurationPortal(time_t closeAt,uint32_t fallbackMs)
         field("interval","Nattintervall, minuter (5, 10, 15, 20, 30 eller 60)",String(config.numbers.nightInterval),"number","min='5' max='60' step='5' required");
         field("advance","Tidsförsprång, sekunder",String(config.numbers.advanceSeconds),"number","min='0' max='120' required");
         field("fetch","Tidsbudget för anslutning och hämtning, sekunder",String(config.numbers.fetchSeconds),"number","min='10' max='60' required");
+        field("calibration","RC-kalibrering, intervall i timmar",String(config.numbers.calibrationHours),"number","min='1' max='24' required");
         field("ntp","NTP-server",config.ntpHost,"text","maxlength='253' required");
         h+="<small>Dagintervallet är alltid fem minuter. Tidszonen är svensk tid med automatisk sommar- och vintertid.</small></fieldset><fieldset><legend>Internet och Pelyr</legend>";
         field("ssid","Wi-Fi-namn (tomt använder tidigare TRMNL-nätverk)",config.wifiSsid,"text","maxlength='32'");
@@ -180,7 +182,8 @@ static void runConfigurationPortal(time_t closeAt,uint32_t fallbackMs)
             readNumber(web.arg("radius"),next.numbers.radiusKm) && readInteger(web.arg("residence"),next.numbers.residenceMinutes) &&
             readClockInput(web.arg("start"),next.numbers.nightStart) && readClockInput(web.arg("end"),next.numbers.nightEnd) &&
             readInteger(web.arg("interval"),next.numbers.nightInterval) && readInteger(web.arg("advance"),next.numbers.advanceSeconds) &&
-            readInteger(web.arg("fetch"),next.numbers.fetchSeconds);
+            readInteger(web.arg("fetch"),next.numbers.fetchSeconds) &&
+            readInteger(web.arg("calibration"),next.numbers.calibrationHours);
         next.ntpHost=web.arg("ntp");next.ntpHost.trim();next.wifiSsid=web.arg("ssid");next.wifiSsid.trim();
         next.apName=web.arg("apName");next.apName.trim();
         if(web.arg("wifiPwd").length())next.wifiPassword=web.arg("wifiPwd");
