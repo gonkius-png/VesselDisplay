@@ -1,6 +1,6 @@
 # Specifikation för VesselDisplay
 
-Status: Uppdaterat utkast 13 oktober 2026, baserat på användarens beslut och genomförda prototyptester. Den nya Pelyr-versionens fullständiga funktion och återstående hårdvarukrav behöver verifieras.
+Status: Uppdaterat utkast 14 oktober 2026, baserat på användarens beslut och genomförda prototyptester. Den nya Pelyr-versionens fullständiga funktion och återstående hårdvarukrav behöver verifieras.
 
 ## 1. Syfte och målgrupp
 
@@ -18,11 +18,11 @@ Lösningen har två visningslägen: klockläge och fartygsläge. Den ska även h
 
 Klockläget är standard när inget fartyg är aktuellt för visning. Fartygsläget används när minst ett fartyg med tillgängliga AIS-data finns inom den konfigurerade radien och inte har passerat tidsgränsen för visning.
 
-Fartyg vars namn är ”SVEA” ska aldrig visas eller räknas bland ytterligare fartyg. Hela namnet matchas utan hänsyn till stora/små bokstäver och omgivande mellanslag; ”SVEABORG” omfattas inte av undantaget.
+Fartyg vars namn är ”SVEA” ska normalt aldrig visas eller räknas bland ytterligare fartyg. Undantag: i den första, direkta presentationen efter uppstart med strömbrytaren eller annan omstart tillåts SVEA för felsökning. Övriga regler, inklusive radie, prioritering av de två närmaste och förbudet mot ankrade fartyg, gäller fortfarande. Undantaget upphör före nästa schemalagda uppdatering och aktiveras aldrig av normalt timeruppvaknande ur dvala. Hela namnet matchas utan hänsyn till stora/små bokstäver och omgivande mellanslag; ”SVEABORG” omfattas inte av undantaget.
 
 Alla övriga AIS-fartyg inom radien omfattas, oavsett fartygstyp eller synlighet från fönstret, med undantag för fartyg vars senaste kända AIS-navigationsstatus är ”ankrat” (kod 1). Dessa ska aldrig visas och ska inte räknas bland ytterligare fartyg. Noll knop innebär inte i sig att ett fartyg är ankrat. Okänd navigationsstatus utesluter inte ett fartyg. När en ny status inte längre anger ankrat kan fartyget visas igen, om övriga villkor är uppfyllda. Vistelsetiden nollställs inte av statusbytet.
 
-Ingen ytterligare geografisk avgränsning till Bråviken ska göras. Standardradien ändras till 4 km från positionen 58.638306, 16.630469, angiven av användaren. Radien avser en cirkel. Datakällans hämtningsrektangel får vara större för att fånga positioner efter utträde; den bestämmer inte vilka fartyg som visas. Det tidigare konfigurationsintervallet 5–10 km tas bort. Tillåtna alternativa radier för framtida lokal konfigurering återstår att fastställa.
+Ingen ytterligare geografisk avgränsning till Bråviken ska göras. Standardradien ändras till 4 km från positionen 58.638306, 16.630469, angiven av användaren. Radien avser en cirkel. Datakällans hämtningsrektangel får vara större för att fånga positioner efter utträde; den bestämmer inte vilka fartyg som visas. Det tidigare konfigurationsintervallet 5–10 km tas bort. Konfigurationssidan i version 0.3.0 tillåter 0,1–20 km; stora områden måste kontrolleras mot prototypens minnes- och svarsgränser.
 
 ### 3.2 Flera fartyg
 
@@ -162,26 +162,35 @@ Användaren har verifierat API-täckning i området: SVEA återfanns 2,34 km fr�
 
 ## 9. Lokal konfigurering
 
-Om hårdvaran medger det ska displayen skapa ett eget Wi-Fi-nätverk med en lokal konfigurationswebbsida. Sidan ska inte kräva lösenord. Vid första uppstarten, när sparade Wi-Fi-inställningar saknas, ska konfigurationsläget starta automatiskt. Om möjligt ska det även kunna aktiveras genom att hålla in en knapp på displayen.
+Vid varje uppstart med strömbrytaren eller annan omstart hämtas tid och data, och en första presentation visas direkt med SVEA tillåten enligt 3.1. Därefter skapas ett tillfälligt eget Wi-Fi-nätverk (SoftAP) med en lokal konfigurationssida. Detta ska ske även om SVEA saknas eller internetanslutningen misslyckas. Timeruppvaknanden ur dvala ska inte aktivera nätverket.
+
+Nätverket ska vara lösenordsskyddat. Första lösenordet anges lokalt i include/config_password.h och får aldrig publiceras. 8–63 utskrivbara ASCII-tecken krävs. Ingen oskyddad reservanslutning får öppnas vid saknat eller ogiltigt lösenord. Standardnamnet är VesselDisplay och sidan nås på http://192.168.4.1/. En liten instruktion får visas högst upp i startpresentationen och försvinner vid nästa bild.
+
+Alla justerbara användarparametrar ska finnas på sidan:
 
 | Inställning | Standard eller begränsning |
 | --- | --- |
-| Wi-Fi-anslutning | Anges av användaren |
-| API-nycklar | Anges av användaren |
-| Geografisk position | 58.638306, 16.630469, angiven av användaren |
-| Bevakningsradie | 4 km; tillåtna alternativa radier återstår att fastställa |
-| Visningstidsgräns för fartyg | En timme |
-| Nattens start och slut | 22:00–07:00, svensk lokal tid |
-| Nattintervall | 15 minuter; minst fem minuter |
-| Försprång för skärmuppdatering | En minut |
+| Wi-Fi-anslutning | Tidigare TRMNL-nätverk används tills eget nätverk anges; lösenord eller uttryckligt öppet nätverk |
+| Pelyr API-nyckel | Användarens befintliga nyckel tills en ny sparas |
+| Geografisk position | 58.638306, 16.630469; latitud −85 till 85, longitud −180 till 180 |
+| Bevakningsradie | 4 km; sidan tillåter 0,1–20 km |
+| Visningstidsgräns för fartyg | 60 minuter; sidan tillåter 5–1440 minuter |
+| Nattens start och slut | 22:00–07:00; tiderna måste skilja sig |
+| Nattintervall | 15 minuter; 5, 10, 15, 20, 30 eller 60 minuter |
+| Försprång för skärmuppdatering | 60 sekunder; sidan tillåter 0–120 sekunder |
 | NTP-server | pool.ntp.org |
-| Tidsgräns för anslutning och datahämtning | 60 sekunder |
+| Tidsgräns för anslutning och datahämtning | 60 sekunder; sidan tillåter 10–60 sekunder |
+| Konfigurationsnätverkets namn och lösenord | VesselDisplay och lokalt valt lösenord |
 
-Alla dessa inställningar ska sparas beständigt och finnas kvar efter omstart, urladdat batteri och programvaruuppdatering via USB.
+Dagintervallet är fast fem minuter och tidszonen är svensk tid. Dessa är inte ändringsbara användarparametrar. Klockbilderna ändras fortsatt via lokal konvertering och USB-installation.
 
-Konfigurationsläget och dess Wi-Fi-nätverk ska stängas av när inställningarna sparats eller efter fem minuters inaktivitet.
+Sidan validerar alla fält före sparande. Inställningarna sparas beständigt tillsammans i separat NVS-namnrymd och överlever omstart, urladdat batteri och vanlig USB-installation utan flashradering. Tidigare TRMNL-inställningar ändras inte. Tomma hemlighetsfält behåller tidigare värden och hemligheter återges aldrig på sidan. Vid ändrad position eller radie nollställs fartygsminnet för det nya området.
 
-Sidan ska erbjuda återställning till standardvärden och radering av Wi-Fi-uppgifter och API-nycklar. Återställningen ska kräva en extra bekräftelse.
+Konfigurationsfönstrets sluttid bestäms av nästa schemalagda displayuppdatering inklusive det redan gällande försprånget. Tiden fryses innan sidan öppnas. Nätverket stängs då även om en klient är ansluten och oavsett om inställningar har sparats. Sparandet förlänger inte fönstret och stänger inte nätverket i förtid. Displayens första bild ligger kvar under konfigureringen. Vid saknad tillförlitlig tid stängs nätverket senast efter fem minuter.
+
+Vid stängning läses sparade ändringar, data hämtas och en ny presentation visas utan SVEA-undantag. Därefter återgår enheten till vanlig självständig drift och dvala. Nätverks- och e-pappersarbete innebär att bilden kan visas en kort stund efter själva stängningen. Ändrat namn/lösenord för konfigurationsnätverket börjar användas vid nästa uppstart. Nya schemaändringar används för följande uppdateringar; de påverkar inte det redan öppnade fönstrets sluttid.
+
+En direkt extra startpresentation och dess första schemalagda uppdatering får ligga mindre än fem minuter från varandra. I normal drift gäller fortsatt femminutersspärren. Aktivering via extra knapp och fabriksåterställning återstår att implementera; de ingår inte i version 0.3.0.
 
 ## 10. Acceptanskriterier
 
@@ -206,7 +215,7 @@ Kriterierna nedan beskriver den fullständiga lösningens verifiering. Delar av 
 | A15 | Kontrollera sommar- och vintertid samt fartygens tidsformat. | Europe/Stockholm används; fartygstider visas med datum och numeriskt 24-timmarsformat. |
 | A16 | Sänk batterinivån under 10 procent i båda lägena. | Batterivarningssymbol visas. |
 | A17 | Konfigurera, starta om och uppdatera programvaran via USB. | Inställningarna behålls; RC-kalibrering och fartygstillstånd behöver inte överleva omstart. |
-| A18 | Testa första uppstart, sparande, inaktivitet och återställning i konfigurationsläget. | Första uppstart öppnar konfigurering; nätverket stängs efter sparande eller fem minuters inaktivitet; återställning kräver bekräftelse och raderar anslutningsuppgifter. |
+| A18 | Testa omstart och timeruppvaknande, sparande samt passerad schematid med ansluten klient. | Omstart visar extrabild och öppnar skyddad konfigurering. Timeruppvaknande gör inte det. Nätverket stängs vid fryst schematid oavsett klient/sparande; utan NTP gäller högst fem minuter. Sparade ändringar finns kvar. |
 | A19 | Läs displayen på fyra respektive tre meters avstånd. | Klockan och fartygsinformationen bedöms mot läsbarhetsmålen, även med två fartyg och tidsrad. |
 | A20 | Mät batteritid vid dokumenterade driftförhållanden. | Minst en månads drift på en laddning är acceptabelt; längre batteritid eftersträvas. |
 | A21 | Visa samtliga 144 kombinationer av femminutersuttryck och timme. | Rätt överbild och timbild väljs, inklusive byte till nästa timme från minut 25 och runt tolv; inledande versal och avslutande punkt finns i bildtexten. |
@@ -216,8 +225,10 @@ Kriterierna nedan beskriver den fullständiga lösningens verifiering. Delar av 
 | A25 | Hämta Pelyr-snapshot och källregister. | Uppgifter hämtas utan strömlyssning, sparade uppgifter används enligt avsnitt 3, och alla tillämpliga källangivelser visas. |
 | A26 | Visa ett och två fartyg med å, ä, ö, långa namn, många eller få uppgifter samt samtliga felindikatorer. | Inga rader överlappar, namn kapas med ellips, okända rader saknas, footer har eget utrymme och statusindikatorer ligger helt innanför skärmen. |
 
-| A27 | Tillför SVEA, svea med omgivande mellanslag, och SVEABORG. | SVEA visas eller räknas aldrig; SVEABORG omfattas av vanliga urvalsregler. |
+| A27 | Tillför SVEA, svea med omgivande mellanslag, och SVEABORG. | SVEA tillåts bara i första presentationen efter omstart, aldrig om ankrad; från nästa schemauppdatering visas eller räknas SVEA inte. SVEABORG omfattas av vanliga urvalsregler. |
 | A28 | Visa källangivelsen. | Texten är skalad 1:2 jämfört med 0.2.0, komplett och placerad utan marginal längst ner till höger. |
+
+| A29 | Byt parametrar på den skyddade sidan; lämna hemlighetsfält tomma, försök ogiltiga värden och starta om. | Giltiga värden sparas; hemligheter behålls och visas inte. Ogiltiga värden sparas inte. Nya inställningar överlever omstart. |
 
 ## 11. Öppna frågor och teknisk verifiering
 
@@ -235,3 +246,5 @@ Kriterierna nedan beskriver den fullständiga lösningens verifiering. Delar av 
 
 - Verifiera rätt fyrgråtonsprofil på användarens TRMNL OG (2-bit), kontrast, uppdateringstid, minnesmarginal och batteriförbrukning. Datorverifierade bildfiler och bildkod ersätter inte hårdvarutest.
 
+
+Version 0.3.0 har datortestats för urval, inställningsgränser, schema och portalens formulär med simulerade radio-/webb-/NVS-anrop. Fullständigt ESP32-bygge, verklig NVS-lagring, anslutning och portalens avstängning måste fortfarande verifieras på användarens display. Batterimätning och sommartidsprov är uppskjutna enligt användarens önskemål.

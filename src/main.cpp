@@ -17,12 +17,11 @@
 #include "ship_tracker.h"
 #include "secrets.h"
 #include "pelyr_ca.h"
+#include "config_portal.h"
 
-// VesselDisplay 0.2.1: bildklocka och Pelyr HTTPS.
+// VesselDisplay 0.3.0: bildklocka och Pelyr HTTPS.
 BBEPAPER display;
 static uint8_t* screenBuffer=nullptr;
-constexpr uint32_t FETCH_MS=60000;
-constexpr int ADVANCE_SECONDS=60;
 constexpr int PREPARATION_SECONDS=70;
 constexpr size_t MAX_RESPONSE_BYTES=32768;
 
@@ -59,13 +58,7 @@ static void lowPowerPause(uint32_t ms)
 
 static time_t nextSlot(time_t after)
 {
-    time_t candidate=(after/60+1)*60;
-    for(int i=0;i<1440;i++,candidate+=60){
-        tm local={};localtime_r(&candidate,&local);
-        int interval=local.tm_hour>=22 || local.tm_hour<7 ? 15 : 5;
-        if(local.tm_min%interval==0)return candidate;
-    }
-    return candidate;
+    return nextConfiguredSlot(config.numbers,after);
 }
 
 static void sleepFor(long long seconds)
@@ -78,9 +71,9 @@ static void sleepFor(long long seconds)
 
 static bool connectWifi(uint32_t deadline)
 {
-    String ssid,password;
+    String ssid=config.wifiSsid,password=config.wifiPassword;
     Preferences settings;
-    if(settings.begin("wificaptive",true)){
+    if(ssid.isEmpty() && settings.begin("wificaptive",true)){
         int index=settings.getInt("wifi_last_index",0);
         if(index<0 || index>=5)index=0;
         String prefix="wifi_"+String(index);
@@ -133,7 +126,7 @@ static bool requestJson(const String& path,uint32_t deadline,JsonDocument& docum
     http.setConnectTimeout(timeout);
     http.setTimeout(timeout);
     if(!http.begin(client,"https://api.pelyr.com"+path))return false;
-    http.addHeader("Authorization","Bearer "+String(PELYR_API_KEY));
+    http.addHeader("Authorization","Bearer "+config.apiKey);
     http.addHeader("Accept","application/json");
     lastHttpStatus=http.GET();
     if(lastHttpStatus!=200){http.end();return false;}
@@ -255,7 +248,7 @@ static bool loadSources(uint32_t deadline)
 
 static bool selectedSourcesKnown()
 {
-    int selected[2];int count=selectShips(ships,monoMs(),selected);
+    int selected[2];int count=selectShips(ships,monoMs(),selected,allowSvea);
     for(int n=0;n<2 && n<count;n++){
         const Ship& s=ships[selected[n]];
         if(!attribution(s.positionLicense))return false;
@@ -271,7 +264,14 @@ static bool fetchPelyr(uint32_t deadline)
         JsonDocument doc;
         // Bredare hämtningsområde fångar också positioner efter ett utträde.
         // Bara fartyg inom den exakta 4-km-cirkeln kan visas.
-        String path="/v1/vessels?bbox=16.4578,58.5482,16.8032,58.7284&max=64";
+        double lat=config.numbers.latitude,lon=config.numbers.longitude;
+        double margin=(config.numbers.radiusKm+6.0)/111.0;
+        double lonMargin=margin/cos(lat*3.14159265358979323846/180.0);
+        // Antimeridianen: bredare rektangel, exakt cirkelfilter avgör visningen.
+        double west=lon-lonMargin,east=lon+lonMargin;
+        if(west<-180 || east>180){west=-180;east=180;}
+        String path="/v1/vessels?bbox="+String(west,6)+","+String(lat-margin,6)+","+
+            String(east,6)+","+String(lat+margin,6)+"&max=64";
         if(!requestJson(path,deadline,doc) || !applySnapshot(doc.as<JsonVariantConst>()))return false;
     }
     bool refresh=!sourcesCheckedAt || time(nullptr)-sourcesCheckedAt>=86400;
@@ -475,59 +475,30 @@ static bool initDisplay()
     display.initIO(5,10,4,6,8,7,8000000);return true;
 }
 
-void setup()
+static void collectData()
 {
-    bootMillis=millis();int64_t rawClock=clockUs();
-    bool timedWake=esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_TIMER;
-    if(!timedWake){
-        trustedTime=false;plannedSlot=0;lastUpdateMono=0;savedMono=0;sleepStartedClockUs=0;sourcesCheckedAt=0;
-        memset(ships,0,sizeof(ships));memset(sources,0,sizeof(sources));
-    }
-    int64_t slept=timedWake && sleepStartedClockUs ? rawClock-sleepStartedClockUs : 0;
-    if(slept<0)slept=0;bootMono=savedMono+uint64_t(slept/1000);
-    setenv("TZ","CET-1CEST,M3.5.0,M10.5.0/3",1);tzset();
-    uint32_t deadline=millis()+FETCH_MS;
+    receivedNtp=false;
+    uint32_t deadline=millis()+uint32_t(config.numbers.fetchSeconds)*1000;
     bool wifiOk=connectWifi(deadline);
     if(wifiOk){
         sntp_set_time_sync_notification_cb(onTimeSync);
-        configTzTime("CET-1CEST,M3.5.0,M10.5.0/3","pool.ntp.org");
+        configTzTime("CET-1CEST,M3.5.0,M10.5.0/3",config.ntpHost.c_str());
         uint32_t ntpDeadline=millis()+10000;if(ntpDeadline>deadline)ntpDeadline=deadline;
         while(!receivedNtp && millis()<ntpDeadline)delay(50);
     }
     if(receivedNtp)trustedTime=true;
-    time_t now=time(nullptr);
-    if(trustedTime){
-        if(!plannedSlot || now>=plannedSlot)plannedSlot=nextSlot(now+ADVANCE_SECONDS);
-        time_t updateAt=plannedSlot-ADVANCE_SECONDS;
-        if(updateAt-now>PREPARATION_SECONDS){WiFi.mode(WIFI_OFF);sleepFor(updateAt-PREPARATION_SECONDS-now);}
-    }
     dataOk=wifiOk && trustedTime && fetchPelyr(deadline);
     WiFi.mode(WIFI_OFF);
-    if(trustedTime){
-        time_t updateAt=plannedSlot-ADVANCE_SECONDS;
-        while(time(nullptr)<updateAt){
-            long long left=updateAt-time(nullptr);
-            lowPowerPause(left>1?uint32_t((left-1)*1000):50);
-        }
-    }
-    if(lastUpdateMono){
-        while(true){
-            uint64_t elapsed=monoMs()-lastUpdateMono;
-            if(elapsed>=300000ULL)break;
-            uint64_t left=300000ULL-elapsed;
-            lowPowerPause(left>1000?uint32_t(left-500):50);
-        }
-    }
-    if(trustedTime && time(nullptr)>=plannedSlot){
-        plannedSlot=nextSlot(time(nullptr)+ADVANCE_SECONDS);
-        sleepFor(plannedSlot-ADVANCE_SECONDS-PREPARATION_SECONDS-time(nullptr));
-    }
+}
+
+static void renderPresentation(time_t shownSlot,bool startup)
+{
     if(!initDisplay()){
         // Låt den tidigare bilden ligga kvar om minnet inte räcker.
         sleepFor(300);
     }
-    tm shown={};if(trustedTime)localtime_r(&plannedSlot,&shown);
-    int selected[2];int count=dataOk?selectShips(ships,monoMs(),selected):0;
+    tm shown={};if(trustedTime)localtime_r(&shownSlot,&shown);
+    int selected[2];int count=dataOk?selectShips(ships,monoMs(),selected,allowSvea):0;
     String footer[2];
     if(count && !attributionLines(sourceText(selected,count),footer)){count=0;dataOk=false;}
     if(count){
@@ -547,14 +518,87 @@ void setup()
         }
     }else if(trustedTime)drawSwedishClock(display,shown);
     else{display.fillScreen(BBEP_GRAY3);line("Displayen vet inte vad klockan är.",30,240,740);}
-    if(!dataOk)statusIcon(12,12,false);
-    if(!receivedNtp)statusIcon(766,12,true);
+    if(!startup && !dataOk)statusIcon(12,12,false);
+    if(!startup && !receivedNtp)statusIcon(766,12,true);
+    if(startup){
+        display.fillRect(0,0,800,30,BBEP_GRAY3);
+        String hint=validApPassword(config.apPassword) ? "Wi-Fi: "+config.apName+"   192.168.4.1"
+            : "Konfiguration: lägg in lösenord i config_password.h.";
+        line(hint,12,21,776,Roboto_Black_10);
+    }
     lastUpdateMono=monoMs();
     display.writePlane(PLANE_BOTH);display.refresh(REFRESH_FULL,true);display.sleep(DEEP_SLEEP);
     free(screenBuffer);screenBuffer=nullptr;
+}
+
+static void scheduleSleep()
+{
     if(!trustedTime){plannedSlot=0;sleepFor(300);}
-    now=time(nullptr);plannedSlot=nextSlot(now+ADVANCE_SECONDS);
-    sleepFor(plannedSlot-ADVANCE_SECONDS-PREPARATION_SECONDS-now);
+    time_t now=time(nullptr);
+    plannedSlot=nextSlot(now+config.numbers.advanceSeconds);
+    sleepFor(plannedSlot-config.numbers.advanceSeconds-PREPARATION_SECONDS-now);
+}
+
+void setup()
+{
+    bootMillis=millis();int64_t rawClock=clockUs();
+    bool timedWake=esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_TIMER;
+    if(!timedWake){
+        trustedTime=false;plannedSlot=0;lastUpdateMono=0;savedMono=0;sleepStartedClockUs=0;sourcesCheckedAt=0;
+        memset(ships,0,sizeof(ships));memset(sources,0,sizeof(sources));
+    }
+    int64_t slept=timedWake && sleepStartedClockUs ? rawClock-sleepStartedClockUs : 0;
+    if(slept<0)slept=0;bootMono=savedMono+uint64_t(slept/1000);
+    loadConfiguration();
+    setenv("TZ","CET-1CEST,M3.5.0,M10.5.0/3",1);tzset();
+    if(!timedWake){
+        // Extra startpresentation: SVEA tillåts bara här, aldrig ankrade fartyg.
+        allowSvea=true;collectData();
+        time_t shownSlot=trustedTime?currentConfiguredSlot(config.numbers,time(nullptr)+config.numbers.advanceSeconds):0;
+        renderPresentation(shownSlot,true);
+        allowSvea=false;
+        // Tiden för stängning fryses före formuläret. Sparande förlänger den inte.
+        plannedSlot=trustedTime?nextSlot(time(nullptr)+config.numbers.advanceSeconds):0;
+        time_t closeAt=plannedSlot?plannedSlot-config.numbers.advanceSeconds:0;
+        NumericSettings old=config.numbers;
+        runConfigurationPortal(closeAt,closeAt?uint32_t((closeAt-time(nullptr))*1000):300000);
+        loadConfiguration();
+        if(old.latitude!=config.numbers.latitude || old.longitude!=config.numbers.longitude || old.radiusKm!=config.numbers.radiusKm)
+            memset(ships,0,sizeof(ships));
+        // Även med saknat lösenord väntar nästa bild till den frysta klockgränsen.
+        if(closeAt)while(time(nullptr)<closeAt)lowPowerPause(1000);
+        else if(!validApPassword(config.apPassword))sleepFor(300);
+        collectData();
+        if(!plannedSlot && trustedTime)plannedSlot=currentConfiguredSlot(config.numbers,time(nullptr)+config.numbers.advanceSeconds);
+        // Första schemauppdateringen är undantagen femminutersspärren efter extrabilden.
+        renderPresentation(plannedSlot,false);
+        scheduleSleep();
+    }
+    allowSvea=false;
+    time_t now=time(nullptr);
+    if(trustedTime){
+        if(!plannedSlot || now>=plannedSlot)plannedSlot=nextSlot(now+config.numbers.advanceSeconds);
+        time_t updateAt=plannedSlot-config.numbers.advanceSeconds;
+        if(updateAt-now>PREPARATION_SECONDS)sleepFor(updateAt-PREPARATION_SECONDS-now);
+    }
+    collectData();
+    if(trustedTime){
+        if(!plannedSlot)plannedSlot=nextSlot(time(nullptr)+config.numbers.advanceSeconds);
+        time_t updateAt=plannedSlot-config.numbers.advanceSeconds;
+        while(time(nullptr)<updateAt){
+            long long left=updateAt-time(nullptr);
+            lowPowerPause(left>1?uint32_t((left-1)*1000):50);
+        }
+    }
+    if(lastUpdateMono)while(true){
+        uint64_t elapsed=monoMs()-lastUpdateMono;
+        if(elapsed>=300000ULL)break;
+        uint64_t left=300000ULL-elapsed;
+        lowPowerPause(left>1000?uint32_t(left-500):50);
+    }
+    if(trustedTime && time(nullptr)>=plannedSlot)scheduleSleep();
+    renderPresentation(plannedSlot,false);
+    scheduleSleep();
 }
 
 void loop(){}

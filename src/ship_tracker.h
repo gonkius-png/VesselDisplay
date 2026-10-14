@@ -4,10 +4,10 @@
 #include <string.h>
 
 constexpr int MAX_SHIPS = 32;
-constexpr double DISPLAY_LAT = 58.638306;
-constexpr double DISPLAY_LON = 16.630469;
-constexpr double RADIUS_KM = 4.0;
-constexpr uint64_t SHIP_LIMIT_MS = 3600000ULL;
+static double DISPLAY_LAT = 58.638306;
+static double DISPLAY_LON = 16.630469;
+static double RADIUS_KM = 4.0;
+static uint64_t SHIP_LIMIT_MS = 3600000ULL;
 enum ShipFields : uint16_t { HAS_SPEED=1, HAS_COURSE=2, HAS_LENGTH=4,
     HAS_BEAM=8, HAS_DRAUGHT=16, HAS_TYPE=32 };
 
@@ -82,14 +82,14 @@ static bool excludedShipName(const char* name)
     return *name==0;
 }
 
-static int selectShips(const Ship* ships,uint64_t now,int* selected)
+static int selectShips(const Ship* ships,uint64_t now,int* selected,bool allowSvea=false)
 {
     selected[0]=selected[1]=-1;
     double closest=1e9,second=1e9;
     int count=0;
     for (int i=0;i<MAX_SHIPS;i++) {
         const Ship& s=ships[i];
-        if (!s.mmsi || s.navStatus==1 || excludedShipName(s.name) || now-s.arrived>SHIP_LIMIT_MS) continue;
+        if (!s.mmsi || s.navStatus==1 || (!allowSvea && excludedShipName(s.name)) || now-s.arrived>SHIP_LIMIT_MS) continue;
         double d=shipDistance(s.lat,s.lon);
         if (d>RADIUS_KM) continue;
         count++;

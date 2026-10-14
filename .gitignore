@@ -1,5 +1,6 @@
 .pio/
 /include/secrets.h
+/include/config_password.h
 /src/clock_assets.backup-*.txt
 __pycache__/
 *.tmp

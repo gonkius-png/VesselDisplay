@@ -1,64 +1,54 @@
-# VesselDisplay 0.2.1 – Pelyr
+# VesselDisplay 0.3.0 – uppstart och lokal konfigurering
 
-Nästa prototyp för TRMNL OG (2-bit). Klockbilder och provat schema behålls. Fartygsdata hämtas som ett färdigt HTTPS-svar från Pelyr; strömlyssning på AISStream används inte.
+TRMNL OG (2-bit), Arduino och PlatformIO på Windows. Dina egna klockbilder behålls. Ingen extern dator behövs under drift.
 
-## Installera i ditt fungerande Windows-projekt
+## Installera i ditt befintliga projekt
 
-1. Gör en kopia av hela projektmappen.
-2. Kopiera paketets `src/main.cpp` och `src/ship_tracker.h` till projektets `src` och ersätt de gamla filerna. Kopiera också `platformio.ini` till projektets huvudmapp.
-3. Behåll dina `src/clock_text.h`, `src/clock_assets.h`, `include/secrets.h` och `include/pelyr_ca.h`.
-4. Kontrollera att secrets.h innehåller variabeln `PELYR_API_KEY` och att pelyr_ca.h innehåller `PELYR_CA`. Skicka inte nyckeln till chatten eller GitHub.
-5. Välj Arkiv → Spara alla och bygg med Ctrl+Alt+B. Skicka eventuella felrader om det inte blir SUCCESS.
-6. Vid SUCCESS: sätt displayen i installationsläge med BOOT, ladda upp med Ctrl+Alt+U och starta sedan utan BOOT. Första bilden kan dröja till nästa schemalagda uppdatering.
+1. Säkerhetskopiera hela projektmappen.
+2. Kopiera paketets fyra filer i `src` till projektets `src`: `main.cpp`, `ship_tracker.h`, `settings_model.h`, `config_portal.h`. Ersätt gamla main.cpp och ship_tracker.h. Kopiera platformio.ini till projektets huvudmapp.
+3. Behåll `src/clock_text.h`, `src/clock_assets.h`, `include/secrets.h` och `include/pelyr_ca.h`. Paketet innehåller inga ersättningsbilder, API-nycklar eller certifikat.
+4. Kopiera `include/config_password.example.h` till projektets `include`. Byt namn på kopian till **config_password.h**. Ersätt BYT-DETTA-LOSENORD med ditt eget lösenord: 8–63 utskrivbara ASCII-tecken. Behåll citattecknen. Använd inte å, ä eller ö i detta lösenord.
+5. Lägg till `/include/config_password.h` i projektets `.gitignore`. Ladda inte upp lösenordsfilen på GitHub.
+6. Spara allt och bygg med Ctrl+Alt+B. Vid SUCCESS: starta i BOOT-läge och ladda upp med Ctrl+Alt+U. Starta sedan utan BOOT.
 
-Python-skripten i tools är frivilliga hjälpverktyg och körs inte på displayen. Om du vill byta klockbilder följer du instruktionerna under ”Egna PNG-bilder” nedan.
+Den nya main.cpp innehåller inte de tillfälliga batterimätningarna eller den oändliga testloopen.
 
-## Beslut som införts
+## Konfigurera från dator eller telefon
 
-- Exakt cirkelradie 4 km runt 58.638306, 16.630469. En bredare hämtningsrektangel används enbart för att också kunna se fartyg som lämnat cirkeln.
-- Högst två fartyg: närmast till vänster, näst närmast till höger. Övriga visningsbara fartyg räknas längst ner.
-- AIS-navigationsstatus 1, ankrat, utesluts helt och räknas inte. Fart 0 knop är däremot en giltig uppgift och innebär inte i sig ankrat. Okänd navigationsstatus utesluter inte ett fartyg. Senast känd status behålls tills en ny giltig status kommer.
-- En timmes sammanhängande vistelse, med ny vistelse efter ett observerat utträde och återkomst. Lägesbyte till/från ankrat nollställer inte vistelsen.
-- Fartyg bevaras mellan dvalaperioder; frånvaro i ett API-svar behandlas inte som bevis på utträde.
-- Saknade uppgifter och deras rubriker utelämnas. Saknat fartygsnamn ersätts med MMSI-numret. Nollvärden för fart och kurs bevaras.
-- Mindre informationstext med svenska tecken och 42 pixlars radavstånd. Namnet är större, särskilt med ett fartyg. Långa namn och destinationer kapas med ellips utan att krympa typsnittet.
-- Längd, bredd, fart, kurs och destination visas när de finns. Fartygstyp och djupgående får egna rader när de får plats. DWT, faktisk last, avgångshamn och avgångstid visas inte eftersom denna källa inte har gett oss dessa uppgifter. ETA utelämnas i denna version eftersom tillförlitligt årtal/aktualitet inte har fastställts.
-- Klockrad, extra-fartygsnotering och full källangivelse har separata utrymmen. Alla källor i visade data anges. Källregistret cachas mellan dvalaperioder, uppdateras dagligen och hämtas vid nya källidentifierare.
-- Små rasterikoner innanför kanterna: överkryssad anslutning till vänster för data-/nätverksfel, klockvarning till höger för utebliven ny NTP-synkronisering. Ingen avklippt AIS!/NTP?-text.
-- Fyrgråtonsskärmen behåller 96 kB buffert, buffert före panelval och uttrycklig skrivning av båda bildplanen. Bufferten allokeras först efter HTTP-hämtningen för att ge mer minnesutrymme åt TLS/JSON.
+Vid varje uppstart från strömbrytaren hämtas tid och fartyg. En första presentation visas direkt efter hämtningen, med SVEA tillåten. Om SVEA är ankrad visas hon fortfarande aldrig. Vid fler fartyg används det vanliga urvalet: de två närmaste.
 
-## Schema och tidsbudget
+Därefter visas nätverket **VesselDisplay** (om du inte ändrat namnet). Anslut med lösenordet från config_password.h. Nätverket har inget internet; välj att stanna ansluten om Windows eller telefonen frågar. Öppna **http://192.168.4.1/** i webbläsaren. Om sidan inte öppnas automatiskt skriver du adressen själv. Använd http, inte https.
 
-Dagintervallet är fem minuter, natten 22–07 använder femton minuter. En minuts försprång behålls. Väckning planeras 70 sekunder före skärmuppdateringen. Wi-Fi, NTP och Pelyr delar en 60-sekundersbudget. Hämtningen avslutas så snart snapshots och nödvändiga källangivelser är klara; programmet behöver inte hålla nätverket igång i en minut. Radion stängs av och processorn använder lätt dvala under längre väntan till skärmuppdateringen.
+Sidan visar klockslaget då nätverket stängs. Spara före den tiden. Nätverket stängs även om någon är ansluten, även om inget har sparats och även efter att du sparat. Sparandet förlänger inte tiden. Displayens första bild ligger kvar medan sidan är öppen.
 
-TLS/HTTP har separata begränsade timeouter. Den hårda övre tidsgränsen måste fortfarande mätas på hårdvaran eftersom underliggande nätverksanrop kan blockera. RC-kalibrering och batterioptimering återstår. Vistelsetid och minsta fem minuter mellan uppdateringar använder en egen tidsräknare som läser RC-tid före NTP-korrigering och millis() under uppvaknandet.
+Vid nästa ordinarie uppdatering stängs nätverket, nya inställningar läses och ett nytt Pelyr-anrop görs. SVEA filtreras då bort. Hämtningen och själva e-pappersuppdateringen tar en kort stund efter nätverkets stängning. Ändrat namn eller lösenord för konfigurationsnätverket börjar användas vid nästa uppstart; den nuvarande anslutningen påverkas inte av sparandet.
 
-## Egna PNG-bilder
+Uppvaknanden ur dvala öppnar inte sidan och tillåter inte SVEA. Starta om med strömbrytaren om du vill konfigurera igen. Om NTP saknas vid uppstart finns sidan ändå i högst fem minuter; därefter återupptas vanlig drift. Saknat eller ogiltigt lokalt lösenord ger inget öppet reservnät, utan en instruktion på startbilden.
 
-Verktyget `tools/convert_clock_png.py` läser de 24 PNG-bilderna direkt. Filnamn:
+## Inställningarna
 
-- `top_00.png`, `top_05.png`, …, `top_55.png`: exakt 800 × 200 px.
-- `hour_01.png` … `hour_12.png`: exakt 800 × 280 px. Timbilden inkluderar avslutande punkt.
+- Position: latitud −85 till 85, longitud −180 till 180. Standard 58.638306, 16.630469.
+- Radie: 0,1–20 km, standard 4 km. Stort område kan ge fler fartyg än prototypens svar-/minnesgränser klarar.
+- Visningstidsgräns: 5–1440 minuter, standard 60.
+- Nattens start och slut: standard 22:00–07:00. Start och slut får inte vara samma tid. Även ett nattfönster som inte passerar midnatt stöds.
+- Nattintervall: 5, 10, 15, 20, 30 eller 60 minuter. Standard 15. Dagintervallet är fast fem minuter.
+- Försprång: 0–120 sekunder, standard 60. Tidszon är svensk tid med automatisk sommar- och vintertid.
+- Hämtningstid: 10–60 sekunder, standard 60. Blockerande nätverksanrop kan fortfarande överskrida budgeten; måste mätas på hårdvaran.
+- NTP-server: standard pool.ntp.org.
+- Wi-Fi-namn och lösenord, Pelyr-nyckel samt konfigurationsnätverkets namn och lösenord.
 
-Skapa mappen `clock-images/png` i ditt Windows-projekt och lägg bilderna där. Kopiera Python-verktyget till projektets tools-mapp. Kör från projektets huvudmapp:
+Tomma lösenords-/nyckelfält behåller sparade värden. För öppet hemnätverk används den uttryckliga kryssrutan. Tomt Wi-Fi-namn använder tidigare TRMNL-uppgifter från wificaptive. Ny Pelyr-nyckel ersätter den tidigare; annars används din befintliga secrets.h tills en nyckel sparats på sidan. Hemligheter återges inte i formuläret.
 
-```powershell
-py -m pip install pillow
-py tools/convert_clock_png.py
-```
+Inställningarna skrivs som en sammanhängande post i NVS-namnrymden vesseldisplay. Befintliga TRMNL-inställningar ändras inte. Vid ändrad position eller radie startas fartygens upptäcktstider om eftersom området ändrats. Sparade parametrar överlever vanlig USB-installation; full flashradering tar bort dem. Fabriksåterställningsknapp är ännu inte implementerad.
 
-Det skapar `src/clock_assets.h`, med fyra nivåer och samma komprimeringsformat som det befintliga bildprogrammet. Befintlig fil säkerhetskopieras med tidsstämpel. Bilderna behöver inte ha exakt två bitars PNG-lagring: RGB/gråskala fungerar också. Transparens läggs mot vit bakgrund. Alla bilder måste ha rätt mått. Bygg och ladda upp som vanligt efter konvertering.
+## Klockbilder
 
-## Verifiering och begränsningar
+Dina fungerande clock_text.h och clock_assets.h ska behållas. För framtida bildbyte kan `tools/convert_clock_png.py` användas med de 24 PNG-filerna i `clock-images/png`, top_00.png till top_55.png och hour_01.png till hour_12.png. Kör `py -m pip install pillow` och därefter `py tools/convert_clock_png.py`. Bygg och ladda upp igen.
 
-Fartygsurvalet har datortestats för radie, ankrade fartyg, noll fart, de två närmaste i rätt ordning, tidsgräns, utträde/återkomst, ogiltiga positioner och full tabell. Layouten har ritats på datorn med bb_epaper och dess faktiska Roboto-typsnitt för ett/två fartyg, svenska tecken, långa namn, avsaknad av information och en/två rader attribution. Minneskontroll används i layouttestet. Förhandsvisningar finns i previews.
+## Verifiering och kvarvarande arbete
 
-Det fullständiga ESP32-bygget och hårdvarutestet sker på din Windows-dator. HTTP-hämtning från displayen, slutlig läsbarhet på tre meter, batteritid och långtidsdrift är inte ännu verifierade för version 0.2.1. Datorns 0,25-sekundersprov är inte en garanti för samma tid på displayen.
+Datortester har verifierat fartygsurval, tillfälligt SVEA-undantag, ankringsfilter, giltiga parametrar, dag/nattschema, fryst sluttid och femminutersreserv vid saknad NTP. Formuläret har testats med simulerade Wi-Fi-/webb-/NVS-anrop: fältvalidering, tokenkontroll, HTML-escaping, hemligheter som inte visas, sparande och avstängning av radion. Mocktestet verifierar inte verklig radio, flashlagring eller ArduinoJson.
 
-Prototypgränser: 32 sparade fartyg, åtta källidentifierare och högst 32 kB för ett HTTP-svar. Trunkerat svar, full fartygstabell, för stort HTTP-svar eller källangivelse som inte kan visas fullständigt leder till klockläge med felikon; inget ofullständigt urval presenteras som komplett. Fartygsminne som fylls av långvarigt förlorade positioner behöver en senare lösning. Källa med saknad attribution visas inte.
+Fullständigt ESP32-bygge och prov på displayen återstår i ditt Windows-projekt. Kontrollera att nätverket kommer upp, sidan går att nå, sparade värden finns kvar efter omstart, nätverket stängs och SVEA döljs vid nästa bild. Testa därefter återgång till normal dvala. Den extra startbilden och första schemauppdateringen får ligga mindre än fem minuter från varandra; vanlig drift behåller femminutersspärren.
 
-Lokal konfigurering, batterivarning, RC-kalibrering och kompletterande fartygsregister är fortfarande kvar på arbetslistan. Vid kallstart utan tillförlitlig tid avbryts HTTPS-hämtningen tills NTP fungerar. Programmet uppfyller alltså ännu inte hela den slutliga specifikationen.
-
-## Ändringar i 0.2.1
-
-SVEA utesluts från visning och antal. Pelyrs kompletta källangivelse skalas till halva bredden och höjden jämfört med 0.2.0 och högerställs utan marginal mot nederkant och högerkant. Behåll befintliga clock_text.h, clock_assets.h, secrets.h och pelyr_ca.h.
+Batterimätning, batterivarning, RC-kalibrering och full fabriksåterställning ingår inte i denna version. Minnesgränserna är fortsatt 32 fartyg, åtta källidentifierare och 32 kB per HTTP-svar. Trunkerat svar, full tabell och saknad attribution ger klockläge med felikon. Källangivelsen behålls i halv storlek längst ner till höger.

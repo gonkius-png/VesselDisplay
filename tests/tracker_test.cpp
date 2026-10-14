@@ -8,6 +8,9 @@ int main(){
  assert(selectShips(s,1000,sel)==1);
  s[a].speed=0;s[a].navStatus=0;assert(selectShips(s,1000,sel)==1);
  strcpy(s[a].name,"SVEA");assert(selectShips(s,1000,sel)==0);
+ assert(selectShips(s,1000,sel,true)==1);
+ s[a].navStatus=1;assert(selectShips(s,1000,sel,true)==0);
+ s[a].navStatus=0;assert(selectShips(s,1000,sel)==0);
  strcpy(s[a].name," svea ");assert(selectShips(s,1000,sel)==0);
  strcpy(s[a].name,"SVEABORG");assert(selectShips(s,1000,sel)==1);
  strcpy(s[a].name,"S");assert(selectShips(s,1000,sel)==1);
