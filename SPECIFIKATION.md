@@ -248,3 +248,5 @@ Kriterierna nedan beskriver den fullständiga lösningens verifiering. Delar av 
 
 
 Version 0.3.0 har datortestats för urval, inställningsgränser, schema och portalens formulär med simulerade radio-/webb-/NVS-anrop. Fullständigt ESP32-bygge, verklig NVS-lagring, anslutning och portalens avstängning måste fortfarande verifieras på användarens display. Batterimätning och sommartidsprov är uppskjutna enligt användarens önskemål.
+
+Version 0.3.1 visar en kort startbild före första hämtningen, reserverar skärmminnet före TLS och öppnar fortfarande konfigurering efter misslyckad skärmallokering. Rapporterad utebliven start i 0.3.0 utreds; minnesorsaken är en hypotes som behöver verifieras på displayen.

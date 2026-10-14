@@ -19,7 +19,7 @@
 #include "pelyr_ca.h"
 #include "config_portal.h"
 
-// VesselDisplay 0.3.0: bildklocka och Pelyr HTTPS.
+// VesselDisplay 0.3.1: bildklocka och Pelyr HTTPS.
 BBEPAPER display;
 static uint8_t* screenBuffer=nullptr;
 constexpr int PREPARATION_SECONDS=70;
@@ -468,8 +468,8 @@ static void statusIcon(int x,int y,bool timeError)
 
 static bool initDisplay()
 {
-    screenBuffer=static_cast<uint8_t*>(malloc(800*480/4));
-    if(!screenBuffer)return false;
+    if(!screenBuffer)screenBuffer=static_cast<uint8_t*>(malloc(800*480/4));
+    if(!screenBuffer){Serial.println("Skärmminne saknas.");return false;}
     display.setBuffer(screenBuffer);
     display.setPanelType(EP75_800x480_4GRAY);
     display.initIO(5,10,4,6,8,7,8000000);return true;
@@ -494,8 +494,8 @@ static void collectData()
 static void renderPresentation(time_t shownSlot,bool startup)
 {
     if(!initDisplay()){
-        // Låt den tidigare bilden ligga kvar om minnet inte räcker.
-        sleepFor(300);
+        // Öppna fortfarande konfiguration efter ett misslyckat skärmförsök.
+        return;
     }
     tm shown={};if(trustedTime)localtime_r(&shownSlot,&shown);
     int selected[2];int count=dataOk?selectShips(ships,monoMs(),selected,allowSvea):0;
@@ -541,6 +541,8 @@ static void scheduleSleep()
 
 void setup()
 {
+    Serial.begin(115200);
+    Serial.println("VesselDisplay 0.3.1 startar");
     bootMillis=millis();int64_t rawClock=clockUs();
     bool timedWake=esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_TIMER;
     if(!timedWake){
@@ -553,7 +555,17 @@ void setup()
     setenv("TZ","CET-1CEST,M3.5.0,M10.5.0/3",1);tzset();
     if(!timedWake){
         // Extra startpresentation: SVEA tillåts bara här, aldrig ankrade fartyg.
+        // Reservera den stora sammanhängande bufferten före TLS/Wi-Fi.
+        if(initDisplay()){
+            display.fillScreen(BBEP_GRAY3);
+            line("VesselDisplay 0.3.1",30,180,740,Roboto_Black_24);
+            line("Startar och hämtar tid och fartyg …",30,240,740);
+            display.writePlane(PLANE_BOTH);
+            display.refresh(REFRESH_FULL,true);display.sleep(DEEP_SLEEP);
+        }
+        Serial.printf("Före hämtning: ledigt minne %u byte\n",ESP.getFreeHeap());
         allowSvea=true;collectData();
+        Serial.printf("Efter hämtning: ledigt minne %u byte\n",ESP.getFreeHeap());
         time_t shownSlot=trustedTime?currentConfiguredSlot(config.numbers,time(nullptr)+config.numbers.advanceSeconds):0;
         renderPresentation(shownSlot,true);
         allowSvea=false;
@@ -568,6 +580,7 @@ void setup()
         // Även med saknat lösenord väntar nästa bild till den frysta klockgränsen.
         if(closeAt)while(time(nullptr)<closeAt)lowPowerPause(1000);
         else if(!validApPassword(config.apPassword))sleepFor(300);
+        if(!screenBuffer)screenBuffer=static_cast<uint8_t*>(malloc(800*480/4));
         collectData();
         if(!plannedSlot && trustedTime)plannedSlot=currentConfiguredSlot(config.numbers,time(nullptr)+config.numbers.advanceSeconds);
         // Första schemauppdateringen är undantagen femminutersspärren efter extrabilden.
@@ -581,6 +594,8 @@ void setup()
         time_t updateAt=plannedSlot-config.numbers.advanceSeconds;
         if(updateAt-now>PREPARATION_SECONDS)sleepFor(updateAt-PREPARATION_SECONDS-now);
     }
+    // Håll även timeruppvaknandets skärmbuffert fri från TLS-fragmentering.
+    if(!screenBuffer)screenBuffer=static_cast<uint8_t*>(malloc(800*480/4));
     collectData();
     if(trustedTime){
         if(!plannedSlot)plannedSlot=nextSlot(time(nullptr)+config.numbers.advanceSeconds);

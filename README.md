@@ -1,4 +1,4 @@
-# VesselDisplay 0.3.0 – uppstart och lokal konfigurering
+# VesselDisplay 0.3.1 – uppstart och lokal konfigurering
 
 TRMNL OG (2-bit), Arduino och PlatformIO på Windows. Dina egna klockbilder behålls. Ingen extern dator behövs under drift.
 
@@ -52,3 +52,7 @@ Datortester har verifierat fartygsurval, tillfälligt SVEA-undantag, ankringsfil
 Fullständigt ESP32-bygge och prov på displayen återstår i ditt Windows-projekt. Kontrollera att nätverket kommer upp, sidan går att nå, sparade värden finns kvar efter omstart, nätverket stängs och SVEA döljs vid nästa bild. Testa därefter återgång till normal dvala. Den extra startbilden och första schemauppdateringen får ligga mindre än fem minuter från varandra; vanlig drift behåller femminutersspärren.
 
 Batterimätning, batterivarning, RC-kalibrering och full fabriksåterställning ingår inte i denna version. Minnesgränserna är fortsatt 32 fartyg, åtta källidentifierare och 32 kB per HTTP-svar. Trunkerat svar, full tabell och saknad attribution ger klockläge med felikon. Källangivelsen behålls i halv storlek längst ner till höger.
+
+## Korrigering i 0.3.1
+
+Skärmminnet reserveras före nätverkshämtning för att minska risken för fragmentering. En omedelbar startbild visar versionsnummer innan Wi-Fi/TLS används. Misslyckad skärmallokering avbryter inte längre startens konfigurationsförsök. USB-logg skriver ledigt heapminne före och efter hämtning. Denna ändring adresserar en möjlig orsak till utebliven start i 0.3.0; orsaken är ännu inte bekräftad på hårdvaran.
