@@ -99,7 +99,7 @@ Rubriker och beskrivande text ska vara svenska. Fartygsnamn och hamnnamn behåll
 
 Avgångs- och ankomsttider visas i svensk lokal tid med datum och numerisk tid i 24-timmarsformat, exempelvis ”12 oktober 14:30”. Avståndet till displayen ska inte visas.
 
-Tiden visas i svensk klartext på en rad längst ner, med samma försprång som i klockläget. Texten använder samma typsnittsstorlek som fartygsnamnet: Roboto Black 32 vid ett fartyg och 24 vid två fartyg. Noteringen om ytterligare fartyg ska inte krocka med tidsraden.
+Tiden visas i svensk klartext på en rad längst ner, med samma försprång som i klockläget. Tidsraden använder Gloucester MT Extra Condensed Regular, rasteriserat vid 148 pixlars em i fyra gråtoner. Storleken är densamma för alla tidsuttryck och för ett/två fartyg. Tillgänglig bredd är 760 pixlar med 20 pixlars vänstermarginal. Ingen punkt avslutar fartygssidans klocktext. Noteringen om ytterligare fartyg ska inte krocka med tidsraden.
 
 Klockraden och källangivelsen har egna utrymmen längst ner. Källangivelsen hämtas från datakällans aktuella källregister och visas för alla källor som ingår i de visade uppgifterna. Textens bredd och höjd ska vara hälften av version 0.2.0 (Roboto Black 10 skalat 1:2 med fyra gråtoner). Texten högerställs allra längst ner till höger, utan marginal mot högerkant eller nederkant. Den får brytas på flera rader men inte kapas så att attribution saknas. Den källangivelse som erhölls i användarens Pelyr-test var ”AIS data from Pelyr (pelyr.com), Pelyr Data Licence 1.2”.
 
@@ -268,3 +268,12 @@ Version 0.3.3 behåller skärmbufferten genom konfigureringen så att den inte b
 Dessa presentationsbeslut ersätter äldre önskemål om avgångshamn och djupgående i avsnitt 4 och 8. Hamnregister: UNECE UN/LOCODE 2024-2 via datasets/un-locode, ODC PDDL 1.0. 17 520 hamnposter. Datortester för ETA, årsskifte, UTC/lokal datumgräns, vinter-/sommartid, saknade/ogiltiga värden, Norrköping/Kiel och layout är godkända. Hårdvarutest återstår.
 
 Version 0.3.5 inför RC-timerkalibrering och direkt uppdatering efter hämtning. Kalibreringen kräver betrodd NTP-tid både före dvala och vid aktuell väckning. Ogiltigt eller uteblivet prov behåller korrigeringen och förfallen kalibrering provas igen. Sovtider under 30 sekunder och faktorer utanför 0,8–1,2 används inte för ny kalibrering. esp_timer börjar i tidig appstart; bootloaderns korta uppstartstid kan påverka mätningen något och ska verifieras på hårdvaran. Faktor och senaste kalibrering behålls i RTC-minne men återställs vid omstart. Datorprov för kalibreringsmatematiken, schemavalideringen och portalsparandet är godkända; fullständigt ESP32-bygge, ±10-sekundersmålet och energibesparingen återstår att verifiera på displayen.
+
+
+### Release 0.3.6 – Gloucester på fartygssidan
+
+Användarens GLECB.TTF (Gloucester MT Extra Condensed Regular) har rasteriserats för klockuttrycken med 28 tecken, fyra gråtoner och kerning. Originalfilen publiceras inte. Fem över halv tolv upptar 742 pixlar; den bredaste frasen Fem över halv elva upptar 756 pixlar. Alla 144 kombinationer ryms inom 760 pixlar, utan att kortare fraser får annan storlek. Fartygssidans tidsrad saknar avslutande punkt. Huvudklockans färdiga bilder behåller sin befintliga form och punkt.
+
+Klockbandet reserverar y=316–453. Fartygsinformation har högst fem rader ovanför bandet, baslinjer 136, 176, 216, 256 och 296. Längd/bredd hålls på en rad, med mindre typsnitt om det behövs. Hamn får högst två rader. ETA visas när giltig och prioriteras före fartygstyp; sekundär information som inte får plats utelämnas. Källangivelsen är fortfarande komplett, i halv storlek, utan marginal nederst till höger. Kolumnavdelaren slutar ovanför klockbandet.
+
+Detta ersätter tidigare krav på att fartygssidans klocktext ska vara lika stor som fartygsnamnet. Ingen ändring görs i NTP, RC-kalibrering, portal eller fartygsurval. Datortester med riktiga typsnitt och minneskontroll är godkända; fullständigt ESP32-bygge och kontroll på displayen återstår. Uppdatering från 0.3.5 kräver endast main.cpp och den nya gloucester_clock.h.

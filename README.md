@@ -1,17 +1,17 @@
-# VesselDisplay 0.3.5 – uppstart och lokal konfigurering
+# VesselDisplay 0.3.6 – uppstart och lokal konfigurering
 
 TRMNL OG (2-bit), Arduino och PlatformIO på Windows. Dina egna klockbilder behålls. Ingen extern dator behövs under drift.
 
-## Installera i ditt befintliga projekt
+## Uppdatera från 0.3.5
 
-1. Säkerhetskopiera hela projektmappen.
-2. Kopiera paketets sju filer i `src` till projektets `src`: `main.cpp`, `ship_tracker.h`, `settings_model.h`, `config_portal.h`, `port_names.h`, `eta_format.h`, `rc_clock.h`. Ersätt gamla main.cpp och ship_tracker.h. Kopiera platformio.ini till projektets huvudmapp.
-3. Behåll `src/clock_text.h`, `src/clock_assets.h`, `include/secrets.h` och `include/pelyr_ca.h`. Paketet innehåller inga ersättningsbilder, API-nycklar eller certifikat.
-4. Kopiera `include/config_password.example.h` till projektets `include`. Byt namn på kopian till **config_password.h**. Ersätt BYT-DETTA-LOSENORD med ditt eget lösenord: 8–63 utskrivbara ASCII-tecken. Behåll citattecknen. Använd inte å, ä eller ö i detta lösenord.
-5. Lägg till `/include/config_password.h` i projektets `.gitignore`. Ladda inte upp lösenordsfilen på GitHub.
-6. Spara allt och bygg med Ctrl+Alt+B. Vid SUCCESS: starta i BOOT-läge och ladda upp med Ctrl+Alt+U. Starta sedan utan BOOT.
+1. Säkerhetskopiera ditt fungerande projekt.
+2. Kopiera **src/main.cpp** och **src/gloucester_clock.h** från paketet till projektets src-mapp. Ersätt main.cpp.
+3. Behåll övriga filer, särskilt dina klockbilder, include/secrets.h och include/config_password.h. Behåll platformio.ini och vessel_partitions.csv från 0.3.2 eller senare.
+4. Spara och bygg med Ctrl+Alt+B. Vid SUCCESS: starta med BOOT nedtryckt, ladda upp med Ctrl+Alt+U och starta sedan utan BOOT.
 
-Den nya main.cpp innehåller inte de tillfälliga batterimätningarna eller den oändliga testloopen.
+Paketet innehåller även aktuella klockfiler från säkerhetskopian 16 oktober och det offentliga Pelyr-certifikatet, för återställning av projektet. Skriv inte över eventuella nyare egna klockbilder med säkerhetskopian. API-nyckel och nätverkslösenord ingår inte. För ett nytt projekt behöver dina lokala secrets.h och config_password.h läggas tillbaka; använd config_password.example.h som mall för lösenordsfilen.
+
+Inga nya bibliotek behövs. Originalfonten GLECB.TTF ingår inte. Tidigare AIS-presentation, NTP vid varje väckning, RC-kalibrering och konfigurationssida behålls.
 
 ## Konfigurera från dator eller telefon
 
@@ -73,7 +73,7 @@ Destinationshamnen saknar prefixet Till och visas även när den är Norrköping
 
 ETA visas när både datum/tid och statiska uppgiftens UTC-mottagningstid är giltiga: `ETA: 16 oktober 14:30`, utan årtal, i svensk lokal tid. AIS saknar årtal. Internt väljs den giltiga kalenderdag i mottagningsåret eller närmast angränsande år som ligger närmast mottagningstiden. Detta är en tolkning, inte ett årtal som API:t uppgett. En passerad men giltig ETA kan visas; den är fartygets rapporterade uppgift, inte en garanti för aktuell ankomst. Saknad eller ogiltig ETA utelämnas. Ingen avgångshamn gissas.
 
-Kopiera alla sju src-filer från detta paket och behåll dina clock_text.h, clock_assets.h, secrets.h, pelyr_ca.h och config_password.h. Behåll den större partitionstabellen från 0.3.2. Ett ändrat fartygsminne rensas genom vanlig omstart efter uppladdning.
+Från 0.3.5 kopieras endast main.cpp och den nya gloucester_clock.h. Behåll dina befintliga klockbilder och hemlighetsfiler. För återställning innehåller paketet samtliga tio src-filer. Behåll den större partitionstabellen från 0.3.2. Ett ändrat fartygsminne rensas genom vanlig omstart efter uppladdning.
 
 Datortester av datum, tidszon, hamnuppslag och layout med riktiga bb_epaper-typsnitt är godkända. Verklig trafik och återgivning på displayen ska kontrolleras efter installation.
 
@@ -96,3 +96,12 @@ Datorprov är godkända för långsam/snabb timer, borttagen nätverksväntan, 1
 ## Synkronisering från VS Code, 16 oktober 2026
 
 GitHub har kompletterats med filerna som saknades från användarens backup261016.zip: aktuella komprimerade klockbilder och ritkod, offentliga CA-certifikat samt PlatformIOs standard-README-filer. Programkoden, platformio.ini och partitionstabellen var byte för byte identiska med 0.3.5. Ingen ny programversion skapas. Hemliga nycklar/lösenord ingår inte och ligger fortsatt lokalt. Klockbildernas 24 RLE-dataströmmar har kontrollerats mot 800×200 respektive 800×280 pixlar. Original-PNG ingick inte i säkerhetskopian. Äldre versions-ZIP-filer lämnas oförändrade.
+
+
+## Gloucester i version 0.3.6
+
+Fartygssidans tidsrad använder Gloucester MT Extra Condensed Regular som ett lokalt rastertypsnitt med fyra gråtoner. Samma storlek (148 pixlars em) används för ett/två fartyg och för alla uttryck. Fem över halv tolv är 742 pixlar brett; den bredaste frasen Fem över halv elva är 756 pixlar. Vänstermarginalen är 20 pixlar och tillgänglig bredd 760 pixlar. Ingen avslutande punkt visas på fartygssidan. Huvudklockans bilder ändras inte.
+
+Klockbandet upptar y=316–453, ovanför den oförkortade källangivelsen längst ner till höger. Informationsdelen har högst fem rader med 40 pixlars baslinjeavstånd. Längd/bredd hålls på samma rad med mindre typsnitt vid behov. Fart/kurs och hamn följer därefter; hamn kan använda två rader. Giltig ETA prioriteras före fartygstyp. Saknade uppgifter lämnar inga tomrader. En för lång ETA får mindre typsnitt för att inte klippas.
+
+Alla 144 tidsuttryck och layouten för ett/två fartyg har datortestats med riktiga bb_epaper-typsnitt och minneskontroll. Tät information med lång hamn, kompletta mått och ETA har kontrollerats mot det reserverade klockbandet. En/två rader källangivelse har också kontrollerats. Fullständigt ESP32-bygge, faktisk läsbarhet och hårdvaruprov återstår i Windows-projektet. Förhandsvisningar finns i previews.

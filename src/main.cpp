@@ -22,8 +22,9 @@
 #include "port_names.h"
 #include "eta_format.h"
 #include "rc_clock.h"
+#include "gloucester_clock.h"
 
-// VesselDisplay 0.3.5: bildklocka och Pelyr HTTPS.
+// VesselDisplay 0.3.6: bildklocka och Pelyr HTTPS.
 BBEPAPER display;
 static uint8_t* screenBuffer=nullptr;
 RTC_DATA_ATTR RcClock rcClock;
@@ -349,7 +350,7 @@ static String timePhrase(const tm& t)
 {
     static const char* hours[]={"tolv","ett","två","tre","fyra","fem","sex","sju","åtta","nio","tio","elva"};
     static const char* prefix[]={"Klockan är ","Fem över ","Tio över ","Kvart över ","Tjugo över ","Fem i halv ","Halv ","Fem över halv ","Tjugo i ","Kvart i ","Tio i ","Fem i "};
-    return String(prefix[t.tm_min/5])+hours[(t.tm_hour+(t.tm_min>=25))%12]+".";
+    return String(prefix[t.tm_min/5])+hours[(t.tm_hour+(t.tm_min>=25))%12];
 }
 
 static String shipType(uint8_t type)
@@ -377,10 +378,20 @@ static String destinationText(const char* raw)
     return code+" - "+String(name)+", "+PORT_COUNTRIES[port->country];
 }
 
+// Fem informationsrader ovanför Gloucester-bandet (y=316..453).
+constexpr int SHIP_INFO_FIRST=136,SHIP_INFO_STEP=40,SHIP_INFO_LAST=296;
+static void informationLine(const String& text,int x,int y,int width)
+{
+    display.setFont(Roboto_Black_16);
+    // Komplett ETA/storlek prioriteras framför klippning på smal kolumn.
+    const uint8_t* font=textWidth(boundedText(text))<=width?Roboto_Black_16:Roboto_Black_10;
+    line(text,x,y,width,font);
+}
+
 static void destinationLines(const String& text,int x,int& y,int width)
 {
     display.setFont(Roboto_Black_16);
-    if(textWidth(boundedText(text))<=width){line(text,x,y,width);y+=42;return;}
+    if(textWidth(boundedText(text))<=width){line(text,x,y,width);y+=SHIP_INFO_STEP;return;}
     String part;int consumed=0;
     while(consumed<int(text.length())){
         int space=text.indexOf(' ',consumed);
@@ -389,37 +400,31 @@ static void destinationLines(const String& text,int x,int& y,int width)
         if(candidate.length()>70 || textWidth(candidate)>width)break;
         part=candidate;consumed=space<0?end:space+1;
     }
-    if(!part.length()){line(text,x,y,width);y+=42;return;}
-    line(part,x,y,width);y+=42;
+    if(!part.length()){line(text,x,y,width);y+=SHIP_INFO_STEP;return;}
+    line(part,x,y,width);y+=SHIP_INFO_STEP;
     String remaining=text.substring(consumed);remaining.trim();
-    if(remaining.length()){line(remaining,x,y,width);y+=42;}
+    if(remaining.length() && y<=SHIP_INFO_LAST){line(remaining,x,y,width);y+=SHIP_INFO_STEP;}
 }
 
 static void drawShip(const Ship& s,int x,int width,bool single)
 {
     line(s.name[0]?String(s.name):"MMSI "+String(s.mmsi),x,88,width,single?Roboto_Black_32:Roboto_Black_24);
-    int y=136;
+    int y=SHIP_INFO_FIRST;
     String size;
     if(s.fields&HAS_LENGTH)size="Längd: "+String(s.length,0)+" m";
     if(s.fields&HAS_BEAM){if(size.length())size+="  ";size+="Bredd: "+String(s.beam,0)+" m";}
-    if(size.length()){
-        display.setFont(Roboto_Black_16);
-        if(textWidth(size)>width && (s.fields&HAS_LENGTH) && (s.fields&HAS_BEAM)){
-            line("Längd: "+String(s.length,0)+" m",x,y,width);y+=42;
-            line("Bredd: "+String(s.beam,0)+" m",x,y,width);y+=42;
-        }else{line(size,x,y,width);y+=42;}
-    }
+    if(size.length()){informationLine(size,x,y,width);y+=SHIP_INFO_STEP;}
     String movement;
     if(s.fields&HAS_SPEED)movement=String(s.speed,1)+" knop";
     if(s.fields&HAS_COURSE){
         char course[16];snprintf(course,sizeof(course),"%03d°",int(lround(s.course))%360);
         if(movement.length())movement+=" - ";movement+=course;
     }
-    if(movement.length()){line(movement,x,y,width);y+=42;}
+    if(movement.length()){informationLine(movement,x,y,width);y+=SHIP_INFO_STEP;}
     if(s.destination[0])destinationLines(destinationText(s.destination),x,y,width);
     char eta[64];
-    if(y<=346 && formatEta(s.eta,s.staticEpoch,eta,sizeof(eta))){line(eta,x,y,width);y+=42;}
-    if((s.fields&HAS_TYPE) && y<=346)line(shipType(s.type),x,y,width);
+    if(y<=SHIP_INFO_LAST && formatEta(s.eta,s.staticEpoch,eta,sizeof(eta))){informationLine(eta,x,y,width);y+=SHIP_INFO_STEP;}
+    if((s.fields&HAS_TYPE) && y<=SHIP_INFO_LAST)line(shipType(s.type),x,y,width);
 }
 
 static String sourceText(const int* selected,int count)
@@ -566,10 +571,11 @@ static void renderPresentation(time_t shownSlot,bool startup)
         else{
             drawShip(ships[selected[0]],20,364,false);
             drawShip(ships[selected[1]],416,364,false);
-            display.drawLine(400,38,400,372,BBEP_GRAY0);
+            display.drawLine(400,38,400,306,BBEP_GRAY0);
         }
         if(count>2)line(String(count-2)+" ytterligare fartyg",416,23,330,Roboto_Black_10);
-        line(trustedTime?timePhrase(shown):"Displayen vet inte vad klockan är.",20,438,756,count==1?Roboto_Black_32:Roboto_Black_24);
+        if(trustedTime)drawGloucesterClock(display,timePhrase(shown).c_str(),20,430);
+        else line("Displayen vet inte vad klockan är.",20,410,756);
         if(!drawAttribution(footer)){
             dataOk=false;
             if(trustedTime)drawSwedishClock(display,shown);
@@ -613,7 +619,7 @@ static void scheduleSleep()
 void setup()
 {
     Serial.begin(115200);
-    Serial.println("VesselDisplay 0.3.5 startar");
+    Serial.println("VesselDisplay 0.3.6 startar");
     bootMillis=millis();int64_t rawClock=clockUs();
     bool timedWake=esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_TIMER;timerWake=timedWake;
     if(!timedWake){
@@ -630,7 +636,7 @@ void setup()
         // Reservera den stora sammanhängande bufferten före TLS/Wi-Fi.
         if(initDisplay()){
             display.fillScreen(BBEP_GRAY3);
-            line("VesselDisplay 0.3.5",30,180,740,Roboto_Black_24);
+            line("VesselDisplay 0.3.6",30,180,740,Roboto_Black_24);
             line("Startar och hämtar tid och fartyg …",30,240,740);
             display.writePlane(PLANE_BOTH);
             display.refresh(REFRESH_FULL,true);display.sleep(DEEP_SLEEP);

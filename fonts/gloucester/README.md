@@ -16,7 +16,7 @@ gloucester_clock.h innehåller teckenbilder och drawGloucesterClock(BBEPAPER&, c
 
 Gloucester-klocktext.png visar tre exempel i faktisk pixelstorlek. Fem-over-halv-tolv.png visar bara en klockrad. measurements.json innehåller alla 144 bredder.
 
-Detta paket ändrar inte befintlig firmware och innehåller ingen ny main.cpp. Layoutjustering och införande i fartygssidan görs i nästa programversion. Befintliga fartygstypsnitt och klockbilder lämnas som de är.
+Typsnittet är infört i firmware 0.3.6. Installera paketet firmware/VesselDisplay-Pelyr-0.3.6.zip enligt projektets README. Detta fristående fontpaket innehåller ingen main.cpp. Firmware använder baslinje 430, vilket ger textband y=316–453. Övriga fartygstypsnitt och huvudklockans bilder behålls.
 
 ## Återskapa med din lokala fontfil
 
