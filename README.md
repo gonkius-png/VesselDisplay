@@ -92,3 +92,7 @@ Kalibrering kräver lyckad NTP både före föregående dvala och vid aktuell v�
 Funktionen försöker inte vänta ut en för tidig väckning efter hämtningen. En alltför sen väckning som missat hela tidsfrasintervallet använder aktuell tidsfras. Samma tidsfras schemaläggs inte igen efter en tidig väckning. Konfigurationsfönstret efter omstart stänger fortfarande vid sin frysta klockgräns; ändrat kalibreringsintervall förlänger det inte.
 
 Datorprov är godkända för långsam/snabb timer, borttagen nätverksväntan, 1-/4-timmarsintervall, ogiltiga mätningar, återförsök och formulärsparande. Fullständigt ESP32-bygge samt väckningsprecision och energibesparing på displayen återstår. USB-loggen skriver väckningsfel, ny faktor vid kalibrering och nästa timerintervall. Inga nycklar eller lösenord loggas.
+
+## Synkronisering från VS Code, 16 oktober 2026
+
+GitHub har kompletterats med filerna som saknades från användarens backup261016.zip: aktuella komprimerade klockbilder och ritkod, offentliga CA-certifikat samt PlatformIOs standard-README-filer. Programkoden, platformio.ini och partitionstabellen var byte för byte identiska med 0.3.5. Ingen ny programversion skapas. Hemliga nycklar/lösenord ingår inte och ligger fortsatt lokalt. Klockbildernas 24 RLE-dataströmmar har kontrollerats mot 800×200 respektive 800×280 pixlar. Original-PNG ingick inte i säkerhetskopian. Äldre versions-ZIP-filer lämnas oförändrade.
