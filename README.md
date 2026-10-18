@@ -1,11 +1,11 @@
-# VesselDisplay 0.3.6 – uppstart och lokal konfigurering
+# VesselDisplay 0.3.7 – uppstart och lokal konfigurering
 
 TRMNL OG (2-bit), Arduino och PlatformIO på Windows. Dina egna klockbilder behålls. Ingen extern dator behövs under drift.
 
-## Uppdatera från 0.3.5
+## Uppdatera från 0.3.6
 
 1. Säkerhetskopiera ditt fungerande projekt.
-2. Kopiera **src/main.cpp** och **src/gloucester_clock.h** från paketet till projektets src-mapp. Ersätt main.cpp.
+2. Från 0.3.6: ersätt endast **src/main.cpp** med paketets fil. Från 0.3.5 behöver du också lägga till **src/gloucester_clock.h**.
 3. Behåll övriga filer, särskilt dina klockbilder, include/secrets.h och include/config_password.h. Behåll platformio.ini och vessel_partitions.csv från 0.3.2 eller senare.
 4. Spara och bygg med Ctrl+Alt+B. Vid SUCCESS: starta med BOOT nedtryckt, ladda upp med Ctrl+Alt+U och starta sedan utan BOOT.
 
@@ -100,8 +100,13 @@ GitHub har kompletterats med filerna som saknades från användarens backup26101
 
 ## Gloucester i version 0.3.6
 
-Fartygssidans tidsrad använder Gloucester MT Extra Condensed Regular som ett lokalt rastertypsnitt med fyra gråtoner. Samma storlek (148 pixlars em) används för ett/två fartyg och för alla uttryck. Fem över halv tolv är 742 pixlar brett; den bredaste frasen Fem över halv elva är 756 pixlar. Vänstermarginalen är 20 pixlar och tillgänglig bredd 760 pixlar. Ingen avslutande punkt visas på fartygssidan. Huvudklockans bilder ändras inte.
+Fartygssidans tidsrad använder Gloucester MT Extra Condensed Regular som ett lokalt rastertypsnitt med fyra gråtoner. Samma storlek (148 pixlars em) används för ett/två fartyg och för alla uttryck. Fem över halv tolv är 742 pixlar brett; den bredaste frasen Fem över halv elva är 756 pixlar. Texten centreras horisontellt efter sin synliga bredd, med minst 20 pixlars kantmarginal. Ingen avslutande punkt visas på fartygssidan. Huvudklockans bilder ändras inte.
 
 Klockbandet upptar y=316–453, ovanför den oförkortade källangivelsen längst ner till höger. Informationsdelen har högst fem rader med 40 pixlars baslinjeavstånd. Längd/bredd hålls på samma rad med mindre typsnitt vid behov. Fart/kurs och hamn följer därefter; hamn kan använda två rader. Giltig ETA prioriteras före fartygstyp. Saknade uppgifter lämnar inga tomrader. En för lång ETA får mindre typsnitt för att inte klippas.
 
 Alla 144 tidsuttryck och layouten för ett/två fartyg har datortestats med riktiga bb_epaper-typsnitt och minneskontroll. Tät information med lång hamn, kompletta mått och ETA har kontrollerats mot det reserverade klockbandet. En/två rader källangivelse har också kontrollerats. Fullständigt ESP32-bygge, faktisk läsbarhet och hårdvaruprov återstår i Windows-projektet. Förhandsvisningar finns i previews.
+
+
+## Ändring i 0.3.7
+
+Klocktexten på fartygssidan centreras horisontellt efter den faktiska bredden på synliga textpixlar: x=(800-bredd)/2. Typsnittsstorlek och baslinje behålls. Båda kanterna skiljer högst en pixel när bredden är udda. Alla 144 uttryck har kontrollerats. Huvudklockans färdiga bilder ändras inte. Fullständigt ESP32-bygge och kontroll på displayen återstår.

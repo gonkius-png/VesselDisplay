@@ -99,7 +99,7 @@ Rubriker och beskrivande text ska vara svenska. Fartygsnamn och hamnnamn behåll
 
 Avgångs- och ankomsttider visas i svensk lokal tid med datum och numerisk tid i 24-timmarsformat, exempelvis ”12 oktober 14:30”. Avståndet till displayen ska inte visas.
 
-Tiden visas i svensk klartext på en rad längst ner, med samma försprång som i klockläget. Tidsraden använder Gloucester MT Extra Condensed Regular, rasteriserat vid 148 pixlars em i fyra gråtoner. Storleken är densamma för alla tidsuttryck och för ett/två fartyg. Tillgänglig bredd är 760 pixlar med 20 pixlars vänstermarginal. Ingen punkt avslutar fartygssidans klocktext. Noteringen om ytterligare fartyg ska inte krocka med tidsraden.
+Tiden visas i svensk klartext på en rad längst ner, med samma försprång som i klockläget. Tidsraden använder Gloucester MT Extra Condensed Regular, rasteriserat vid 148 pixlars em i fyra gråtoner. Storleken är densamma för alla tidsuttryck och för ett/två fartyg. Tillgänglig bredd är 760 pixlar. Texten centreras horisontellt med minst 20 pixlars kantmarginal. Ingen punkt avslutar fartygssidans klocktext. Noteringen om ytterligare fartyg ska inte krocka med tidsraden.
 
 Klockraden och källangivelsen har egna utrymmen längst ner. Källangivelsen hämtas från datakällans aktuella källregister och visas för alla källor som ingår i de visade uppgifterna. Textens bredd och höjd ska vara hälften av version 0.2.0 (Roboto Black 10 skalat 1:2 med fyra gråtoner). Texten högerställs allra längst ner till höger, utan marginal mot högerkant eller nederkant. Den får brytas på flera rader men inte kapas så att attribution saknas. Den källangivelse som erhölls i användarens Pelyr-test var ”AIS data from Pelyr (pelyr.com), Pelyr Data Licence 1.2”.
 
@@ -277,3 +277,8 @@ Användarens GLECB.TTF (Gloucester MT Extra Condensed Regular) har rasteriserats
 Klockbandet reserverar y=316–453. Fartygsinformation har högst fem rader ovanför bandet, baslinjer 136, 176, 216, 256 och 296. Längd/bredd hålls på en rad, med mindre typsnitt om det behövs. Hamn får högst två rader. ETA visas när giltig och prioriteras före fartygstyp; sekundär information som inte får plats utelämnas. Källangivelsen är fortfarande komplett, i halv storlek, utan marginal nederst till höger. Kolumnavdelaren slutar ovanför klockbandet.
 
 Detta ersätter tidigare krav på att fartygssidans klocktext ska vara lika stor som fartygsnamnet. Ingen ändring görs i NTP, RC-kalibrering, portal eller fartygsurval. Datortester med riktiga typsnitt och minneskontroll är godkända; fullständigt ESP32-bygge och kontroll på displayen återstår. Uppdatering från 0.3.5 kräver endast main.cpp och den nya gloucester_clock.h.
+
+
+### Release 0.3.7 – centrerad klockrad
+
+Klocktexten på fartygssidan ska centreras horisontellt på hela skärmen, efter synlig pixelbredd. Detta ersätter tidigare vänsterställning och fasta 20-pixlarsmarginal. Samma Gloucester-storlek och baslinje 430 behålls för alla uttryck och för ett/två fartyg. Vid udda bredd får marginalerna skilja en pixel. Huvudklockans färdiga bilder påverkas inte.

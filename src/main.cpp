@@ -24,7 +24,7 @@
 #include "rc_clock.h"
 #include "gloucester_clock.h"
 
-// VesselDisplay 0.3.6: bildklocka och Pelyr HTTPS.
+// VesselDisplay 0.3.7: bildklocka och Pelyr HTTPS.
 BBEPAPER display;
 static uint8_t* screenBuffer=nullptr;
 RTC_DATA_ATTR RcClock rcClock;
@@ -574,7 +574,11 @@ static void renderPresentation(time_t shownSlot,bool startup)
             display.drawLine(400,38,400,306,BBEP_GRAY0);
         }
         if(count>2)line(String(count-2)+" ytterligare fartyg",416,23,330,Roboto_Black_10);
-        if(trustedTime)drawGloucesterClock(display,timePhrase(shown).c_str(),20,430);
+        if(trustedTime){
+            String phrase=timePhrase(shown);
+            int x=(800-gloucesterClockWidth(phrase.c_str()))/2;
+            drawGloucesterClock(display,phrase.c_str(),x,430);
+        }
         else line("Displayen vet inte vad klockan är.",20,410,756);
         if(!drawAttribution(footer)){
             dataOk=false;
@@ -619,7 +623,7 @@ static void scheduleSleep()
 void setup()
 {
     Serial.begin(115200);
-    Serial.println("VesselDisplay 0.3.6 startar");
+    Serial.println("VesselDisplay 0.3.7 startar");
     bootMillis=millis();int64_t rawClock=clockUs();
     bool timedWake=esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_TIMER;timerWake=timedWake;
     if(!timedWake){
@@ -636,7 +640,7 @@ void setup()
         // Reservera den stora sammanhängande bufferten före TLS/Wi-Fi.
         if(initDisplay()){
             display.fillScreen(BBEP_GRAY3);
-            line("VesselDisplay 0.3.6",30,180,740,Roboto_Black_24);
+            line("VesselDisplay 0.3.7",30,180,740,Roboto_Black_24);
             line("Startar och hämtar tid och fartyg …",30,240,740);
             display.writePlane(PLANE_BOTH);
             display.refresh(REFRESH_FULL,true);display.sleep(DEEP_SLEEP);
@@ -680,3 +684,4 @@ void setup()
 }
 
 void loop(){}
+
