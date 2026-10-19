@@ -1,7 +1,5 @@
-# Större Gloucester-klocka, 15 pixlars marginal
+# Förslag: klockläge med Gloucester
 
-Sex exempel i exakt 800×480 pixlar. Samma fasta textstorlek i alla 144 uttryck, fyra gråtoner och kerning från användarens GLECB.TTF. Två ord bryts efter första; tre/fyra efter andra. Ingen punkt. Båda raderna centreras.
+Sex PNG-bilder i 800×480 pixlar, samma upplösning som TRMNL OG. Samma fasta textstorlek i samtliga exempel och alla 144 tidsuttryck. Två ord bryts efter första ordet, tre/fyra ord efter andra. Båda raderna centreras horisontellt. Gemensamma baslinjer ger stabil placering mellan uttrycken. Cirka 10 pixlars minsta kantmarginal och 8 pixlars mellanrum mellan radernas gemensamma teckenboxar.
 
-Minst 15 pixlars marginal på alla sidor. Radplaceringen är tätare och anpassas till varje uttrycks bokstavsformer. Textstorleken är alltid samma, men baslinjerna är inte låsta mellan olika uttryck. Placeringen tar hänsyn till de synliga bokstavsformerna, inklusive upp-/underhäng; minst en tom pixel finns mellan radernas bläck i gemensamma pixelkolumner. Teckenboxar kan överlappa i tomma områden, men inga teckenpixlar överlappar eller suddas ut. Alla 144 uttryck har kontrollerats mot marginaler och pixelöverlappning.
-
-Originalfonten ingår inte. Detta är förhandsvisningar; programkoden är oförändrad. Se measurements.json för exakt storlek och baslinjer.
+Kerning från GLECB.TTF används. Bilderna har fyra gråtoner och ingen avslutande punkt, i linje med fartygssidans klocktext. Originalfonten ingår inte. Detta är layoutförslag; ingen firmware eller specifikation har ändrats.
