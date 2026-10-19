@@ -1,19 +1,19 @@
 {
   "font": "Gloucester MT Extra Condensed Regular",
-  "size_px": 237,
+  "size_px": 242,
   "screen": [
     800,
     480
   ],
   "min_margin": 10,
-  "line_gap": 20,
+  "line_gap": 8,
   "baselines": [
-    192,
-    432
+    197,
+    430
   ],
-  "line_top": -182,
-  "line_bottom": 38,
-  "max_line_width": 716,
+  "line_top": -186,
+  "line_bottom": 39,
+  "max_line_width": 731,
   "examples": {
     "01-halv-tva": [
       "Halv",
