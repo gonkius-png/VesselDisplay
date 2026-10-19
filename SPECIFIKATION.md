@@ -282,3 +282,7 @@ Detta ersätter tidigare krav på att fartygssidans klocktext ska vara lika stor
 ### Release 0.3.7 – centrerad klockrad
 
 Klocktexten på fartygssidan ska centreras horisontellt på hela skärmen, efter synlig pixelbredd. Detta ersätter tidigare vänsterställning och fasta 20-pixlarsmarginal. Samma Gloucester-storlek och baslinje 430 behålls för alla uttryck och för ett/två fartyg. Vid udda bredd får marginalerna skilja en pixel. Huvudklockans färdiga bilder påverkas inte.
+
+### Release 0.3.8 – begripliga statusindikatorer
+
+Oförändrad yta 24×24 pixlar. Vänster hörn: WIFI och överstrukna radiovågor vid misslyckad Wi-Fi-anslutning; AIS och varningstriangel vid misslyckad fartygshämtning/presentation trots anslutning och betrodd tid. Höger hörn: TID och klockvarning vid utebliven NTP-synkronisering. Om flera funktioner fallerar kan båda hörnen markeras. AIS markeras inte när NTP är det enda kända felet och fartygshämtning inte kunde påbörjas. Små rasterbokstäver ersätter beroende av fontens baslinje. Tidigare gemensamma nätverkssymbol ersätts av dessa särskilda tillstånd. Inga ändringar i klockbilder, kalibrering eller uppdateringsschema.

@@ -1,7 +1,7 @@
 # VesselDisplay firmware
 
-Senaste version: [VesselDisplay-Pelyr-0.3.7.zip](VesselDisplay-Pelyr-0.3.7.zip).
+Senast: [VesselDisplay-Pelyr-0.3.8.zip](VesselDisplay-Pelyr-0.3.8.zip).
 
-Fartygssidans Gloucester-klocktext centreras nu efter uttryckets faktiska bredd. Storlek och höjd behålls. Från 0.3.6 behöver endast src/main.cpp ersättas. Se [installationsanvisningen](../README.md).
+Tydligare status inom samma 24×24-pixlarsyta: WIFI, AIS och TID. Från 0.3.7: ersätt src/main.cpp och lägg till src/status_icons.h. Se [installationsanvisningen](../README.md).
 
-Äldre versionspaket lämnas oförändrade. Datorkontroll av alla 144 tidsuttryck är godkänd. ESP32-bygge och prov på displayen återstår.
+Datortestade pixelgränser; ESP32-bygge och kontroll på displayen återstår.

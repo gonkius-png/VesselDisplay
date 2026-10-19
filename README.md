@@ -1,11 +1,11 @@
-# VesselDisplay 0.3.7 – uppstart och lokal konfigurering
+# VesselDisplay 0.3.8 – uppstart och lokal konfigurering
 
 TRMNL OG (2-bit), Arduino och PlatformIO på Windows. Dina egna klockbilder behålls. Ingen extern dator behövs under drift.
 
-## Uppdatera från 0.3.6
+## Uppdatera från 0.3.7
 
 1. Säkerhetskopiera ditt fungerande projekt.
-2. Från 0.3.6: ersätt endast **src/main.cpp** med paketets fil. Från 0.3.5 behöver du också lägga till **src/gloucester_clock.h**.
+2. Ersätt **src/main.cpp** och lägg till **src/status_icons.h** i projektets src-mapp. Äldre än 0.3.6 behöver också gloucester_clock.h.
 3. Behåll övriga filer, särskilt dina klockbilder, include/secrets.h och include/config_password.h. Behåll platformio.ini och vessel_partitions.csv från 0.3.2 eller senare.
 4. Spara och bygg med Ctrl+Alt+B. Vid SUCCESS: starta med BOOT nedtryckt, ladda upp med Ctrl+Alt+U och starta sedan utan BOOT.
 
@@ -110,3 +110,7 @@ Alla 144 tidsuttryck och layouten för ett/två fartyg har datortestats med rikt
 ## Ändring i 0.3.7
 
 Klocktexten på fartygssidan centreras horisontellt efter den faktiska bredden på synliga textpixlar: x=(800-bredd)/2. Typsnittsstorlek och baslinje behålls. Båda kanterna skiljer högst en pixel när bredden är udda. Alla 144 uttryck har kontrollerats. Huvudklockans färdiga bilder ändras inte. Fullständigt ESP32-bygge och kontroll på displayen återstår.
+
+## Tydligare status i 0.3.8
+
+Symbolerna har kvar sin 24×24-pixlarsyta men har nu egna rasteretiketter. WIFI med överstrukna radiovågor betyder att senaste Wi-Fi-anslutningen misslyckades. AIS med varningstriangel betyder att nätverket fungerade men att fartygsdata inte kunde visas, exempelvis API-, certifikat- eller källangivelsefel. TID med klocka och utropstecken betyder utebliven NTP-synkronisering. När Wi-Fi saknas kan både WIFI och TID visas. AIS visas inte enbart för att klockan saknar betrodd tid och hämtningen därför inte kunde göras. Symbolerna visas som tidigare utanför startens konfigurationspresentation och tas bort när respektive funktion fungerar. Se previews/statussymboler.png (verklig storlek samt förstoring). Pixelgränser är datortestade; kontroll på displayen återstår.

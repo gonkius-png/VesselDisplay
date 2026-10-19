@@ -23,8 +23,9 @@
 #include "eta_format.h"
 #include "rc_clock.h"
 #include "gloucester_clock.h"
+#include "status_icons.h"
 
-// VesselDisplay 0.3.7: bildklocka och Pelyr HTTPS.
+// VesselDisplay 0.3.8: bildklocka och Pelyr HTTPS.
 BBEPAPER display;
 static uint8_t* screenBuffer=nullptr;
 RTC_DATA_ATTR RcClock rcClock;
@@ -47,6 +48,7 @@ static uint64_t bootMono=0;
 static uint32_t bootMillis=0;
 static volatile bool receivedNtp=false;
 static bool dataOk=false;
+static bool wifiAvailable=false;
 static bool overflow=false;
 static int lastHttpStatus=0;
 
@@ -504,22 +506,6 @@ static bool drawAttribution(const String* lines)
     free(pixels);return true;
 }
 
-static void statusIcon(int x,int y,bool timeError)
-{
-    // Enkel rasterikon; alla pixlar ligger tydligt innanför skärmkanten.
-    display.fillRect(x-2,y-2,24,24,BBEP_GRAY3);
-    if(timeError){
-        display.drawCircle(x+9,y+9,8,BBEP_GRAY0);
-        display.drawLine(x+9,y+9,x+9,y+3,BBEP_GRAY0);
-        display.drawLine(x+9,y+9,x+14,y+12,BBEP_GRAY0);
-        display.fillRect(x+18,y+3,2,8,BBEP_GRAY0);display.fillRect(x+18,y+14,2,2,BBEP_GRAY0);
-    }else{
-        display.drawRect(x+1,y+5,17,12,BBEP_GRAY0);
-        display.drawLine(x,y,x+20,y+20,BBEP_GRAY0);
-        display.drawLine(x+1,y,x+21,y+20,BBEP_GRAY0);
-    }
-}
-
 static bool initDisplay()
 {
     if(!screenBuffer)screenBuffer=static_cast<uint8_t*>(malloc(800*480/4));
@@ -533,7 +519,7 @@ static void collectData()
 {
     receivedNtp=false;
     uint32_t deadline=millis()+uint32_t(config.numbers.fetchSeconds)*1000;
-    bool wifiOk=connectWifi(deadline);
+    bool wifiOk=connectWifi(deadline);wifiAvailable=wifiOk;
     if(wifiOk){
         sntp_set_time_sync_notification_cb(onTimeSync);
         configTzTime("CET-1CEST,M3.5.0,M10.5.0/3",config.ntpHost.c_str());
@@ -587,8 +573,9 @@ static void renderPresentation(time_t shownSlot,bool startup)
         }
     }else if(trustedTime)drawSwedishClock(display,shown);
     else{display.fillScreen(BBEP_GRAY3);line("Displayen vet inte vad klockan är.",30,240,740);}
-    if(!startup && !dataOk)statusIcon(12,12,false);
-    if(!startup && !receivedNtp)statusIcon(766,12,true);
+    if(!startup && !wifiAvailable)drawStatusIcon(display,12,12,STATUS_WIFI);
+    else if(!startup && trustedTime && !dataOk)drawStatusIcon(display,12,12,STATUS_AIS);
+    if(!startup && !receivedNtp)drawStatusIcon(display,766,12,STATUS_TIME);
     if(startup){
         display.fillRect(0,0,800,30,BBEP_GRAY3);
         String hint=validApPassword(config.apPassword) ? "Wi-Fi: "+config.apName+"   192.168.4.1"
@@ -623,7 +610,7 @@ static void scheduleSleep()
 void setup()
 {
     Serial.begin(115200);
-    Serial.println("VesselDisplay 0.3.7 startar");
+    Serial.println("VesselDisplay 0.3.8 startar");
     bootMillis=millis();int64_t rawClock=clockUs();
     bool timedWake=esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_TIMER;timerWake=timedWake;
     if(!timedWake){
@@ -640,7 +627,7 @@ void setup()
         // Reservera den stora sammanhängande bufferten före TLS/Wi-Fi.
         if(initDisplay()){
             display.fillScreen(BBEP_GRAY3);
-            line("VesselDisplay 0.3.7",30,180,740,Roboto_Black_24);
+            line("VesselDisplay 0.3.8",30,180,740,Roboto_Black_24);
             line("Startar och hämtar tid och fartyg …",30,240,740);
             display.writePlane(PLANE_BOTH);
             display.refresh(REFRESH_FULL,true);display.sleep(DEEP_SLEEP);
