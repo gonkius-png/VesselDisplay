@@ -2,41 +2,28 @@
 #include <Arduino.h>
 #include <bb_epaper.h>
 #include <time.h>
-#include "clock_assets.h"
+#include "clock_face.h"
 
-// Rita en komprimerad rasterbild. Ingen text eller font används här.
-static void drawClockImage(BBEPAPER& display, const ClockImage& image, int top)
+static String swedishTimePhrase(const tm& t)
 {
-    uint32_t pixel = 0;
-    for (uint32_t i = 0; i + 1 < image.size; i += 2) {
-        uint8_t count = pgm_read_byte(image.data + i);
-        uint8_t value = pgm_read_byte(image.data + i + 1);
-        for (int repeat = 0; repeat < count; repeat++) {
-            int x = pixel % 800;
-            int y = top + pixel / 800;
-            if (value != 255) {
-                for (int p = 0; p < 4; p++) {
-                    uint8_t gray = (value >> (6 - 2*p)) & 3;
-                    if (gray != 3) display.drawPixel(x + p, y, gray);
-                }
-            }
-            pixel += 4;
-        }
-    }
+    static const char* hours[]={"tolv","ett","två","tre","fyra","fem","sex","sju","åtta","nio","tio","elva"};
+    static const char* prefix[]={"Klockan är ","Fem över ","Tio över ","Kvart över ","Tjugo över ","Fem i halv ","Halv ","Fem över halv ","Tjugo i ","Kvart i ","Tio i ","Fem i "};
+    return String(prefix[t.tm_min/5])+hours[(t.tm_hour+(t.tm_min>=25))%12];
 }
 
-// Samma anrop som förut. t är det schemalagda klockslag som ska visas.
+// Fixed 242px font, kerning and baselines for every phrase; >=15px margins.
 static void drawSwedishClock(BBEPAPER& display, const tm& t)
 {
-    // Behåll avrundningen för eventuella direkta testanrop.
-    int rounded = ((t.tm_hour * 60 + t.tm_min + 2) / 5) * 5;
-    int hour = (rounded / 60) % 24;
-    int minute = rounded % 60;
-    if (minute >= 25) hour++;
-    int twelveHour = hour % 12;
-    int hourIndex = twelveHour == 0 ? 11 : twelveHour - 1;
-
+    int rounded=((t.tm_hour*60+t.tm_min+2)/5)*5;
+    tm shown=t;shown.tm_hour=(rounded/60)%24;shown.tm_min=rounded%60;
+    String phrase=swedishTimePhrase(shown);
+    int first=phrase.indexOf(' '), second=phrase.indexOf(' ',first+1);
+    int cut=second<0?first:second;
+    String rows[]={phrase.substring(0,cut),phrase.substring(cut+1)};
+    const int baselines[]={201,426};
     display.fillScreen(BBEP_GRAY3);
-    drawClockImage(display, clockTops[minute / 5], 0);
-    drawClockImage(display, clockHours[hourIndex], 200);
+    for(int i=0;i<2;i++){
+        int width=clockFaceClockWidth(rows[i].c_str());
+        drawClockFaceClock(display,rows[i].c_str(),(800-width)/2,baselines[i]);
+    }
 }

@@ -1,6 +1,6 @@
 # Specifikation för VesselDisplay
 
-Status: Uppdaterat utkast 14 oktober 2026, baserat på användarens beslut och genomförda prototyptester. Den nya Pelyr-versionens fullständiga funktion och återstående hårdvarukrav behöver verifieras.
+Status: Uppdaterat utkast 19 oktober 2026, baserat på användarens beslut och genomförda prototyptester. Den nya Pelyr-versionens fullständiga funktion och återstående hårdvarukrav behöver verifieras.
 
 ## 1. Syfte och målgrupp
 
@@ -42,33 +42,29 @@ Senaste positioner och upptäcktstidpunkter ska behållas mellan uppvaknanden ur
 
 ### 4.1 Gemensamt
 
-Displayen används liggande. Fartygsläget använder svart text på vit bakgrund. Klocklägets bilder får använda fyra gråtoner: svart, mörkgrått, ljusgrått och vitt. All text och bildtext ska vara stor och lättläst. Läsbarhet prioriteras framför att visa alla uppgifter.
+Displayen används liggande. Fartygsläget använder svart text på vit bakgrund. Klocklägets rastertypsnitt använder fyra gråtoner: svart, mörkgrått, ljusgrått och vitt. All text och bildtext ska vara stor och lättläst. Läsbarhet prioriteras framför att visa alla uppgifter.
 
 Målet är att klockan ska kunna läsas på fyra meters avstånd och fartygsinformationen på tre meters avstånd. Detta ska utvärderas på den faktiska displayen, både med ett och två fartyg.
 
 ### 4.2 Klockläge
 
-Tiden visas grafiskt som svensk text i 12-timmarsformat, utan datum. Klockläget byggs av två färdiga rasterbilder; programmet ritar inte bokstäver eller väljer typsnitt för klocktexten.
+Tiden visas som svensk text i 12-timmarsformat, utan datum eller avslutande punkt. Från 0.3.9 ersätter rasteriserade bokstäver de 24 tidigare klockbilderna.
 
-- Överbilden är 800 × 200 pixlar och placeras vid x=0, y=0. Den innehåller hela tidsuttrycket förutom timmen, exempelvis ”Fem över halv” eller ”Klockan är”.
-- Underbilden är 800 × 280 pixlar och placeras vid x=0, y=200. Den innehåller enbart timordet samt avslutande punkt, exempelvis ”sju.”.
-- Tillsammans fyller bilderna 800 × 480 pixlar. Ingen skalning eller beskärning sker på displayen.
-- 24 bilder används: 12 överbilder för minuterna 00, 05, 10, 15, 20, 25, 30, 35, 40, 45, 50 och 55, samt 12 timbilder för ett till tolv.
-- Överbilderna innehåller i denna ordning: ”Klockan är”, ”Fem över”, ”Tio över”, ”Kvart över”, ”Tjugo över”, ”Fem i halv”, ”Halv”, ”Fem över halv”, ”Tjugo i”, ”Kvart i”, ”Tio i”, ”Fem i”.
-- Minuterna 00–20 använder aktuell timme; minuterna 25–55 använder nästa timme. Timmen visas i 12-timmarsform.
-- Meningen börjar med versal och slutar med punkt. Bildtexten görs stor och centreras inom respektive bild; radindelning bestäms i bildoriginalet.
-- Användaren skapar bildoriginal i Photoshop. Fyra gråtoner ska kunna användas. För utbyte används standard-BMP med 4 bitar per pixel och fyra palettfärger, eller indexerad PNG med 2 bitar per pixel. Vanlig standard-BMP har inte ett 2-bitarsläge. Prototypnivåerna är RGB 0, 85, 170 och 255; skärmens faktiska återgivning ska verifieras.
-- Bilderna omvandlas på datorn till komprimerade data med 2 bitar per pixel och inkluderas i programvaran. Byte av bilder sker genom konvertering, ombyggnad och USB-installation. Ingen separat server eller bildhämtning under drift behövs. Sparade inställningar ska bevaras som vid andra USB-uppdateringar.
-- Fel- och batterisymboler får överlagras på klockbilden enligt avsnitt 7. Bildmetoden gäller klockläget; fartygslägets mindre tidsrad får fortsätta att ritas som vanlig text.
+- Gloucester MT Extra Condensed Regular, samma typsnitt och tidsuttryck som på fartygssidan. Fast storlek 242 pixlar för alla uttryck, med typsnittets kerning och fyra gråtoner (0, 85, 170, 255).
+- Alltid två horisontellt centrerade rader. Två ord: radbrytning efter första ordet. Tre eller fyra ord: radbrytning efter andra ordet. Exempel: ”Fem över” / ”halv tolv”.
+- Fasta baslinjer y=201 och y=426 på 800×480 pixlar. Minst 15 pixlars marginal till textens synliga pixlar runt om, utan individuell skalning eller anpassning av radavstånd mellan uttrycken. För kortare rader är sidomarginalen större eftersom de centreras.
+- Minuterna 00–20 använder aktuell timme; minuterna 25–55 nästa timme. Timmen visas i 12-timmarsform. Inledande versal, ingen slutpunkt.
+- Det stora rastertypsnittet och dess kerningtabell ligger lokalt i src/clock_face.h; original-TTF publiceras inte. Ingen extern tjänst krävs för att rita texten. Sparade inställningar bevaras vid USB-uppdatering.
+- Felindikatorer och startens tillfälliga konfigurationsband får överlagras separat. Marginalkravet avser klocktexten i vanlig visning. Fartygssidans mindre Gloucester-text behålls.
 
 | Tidpunkt | Text |
 | --- | --- |
-| 01:00 eller 13:00 | Klockan är ett. |
-| 06:35 eller 18:35 | Fem över halv sju. |
-| 08:25 eller 20:25 | Fem i halv nio. |
-| 03:15 eller 15:15 | Kvart över tre. |
-| 12:05 eller 00:05 | Fem över tolv. |
-| 12:15 eller 00:15 | Kvart över tolv. |
+| 01:00 eller 13:00 | Klockan är ett |
+| 06:35 eller 18:35 | Fem över halv sju |
+| 08:25 eller 20:25 | Fem i halv nio |
+| 03:15 eller 15:15 | Kvart över tre |
+| 12:05 eller 00:05 | Fem över tolv |
+| 12:15 eller 00:15 | Kvart över tolv |
 
 Tidpunkten som visas bestäms av uppdateringsschemat och försprånget i avsnitt 5.
 
@@ -164,7 +160,7 @@ Användaren har verifierat API-täckning i området: SVEA återfanns 2,34 km fr�
 
 Vid varje uppstart med strömbrytaren eller annan omstart hämtas tid och data, och en första presentation visas direkt med SVEA tillåten enligt 3.1. Därefter skapas ett tillfälligt eget Wi-Fi-nätverk (SoftAP) med en lokal konfigurationssida. Detta ska ske även om SVEA saknas eller internetanslutningen misslyckas. Timeruppvaknanden ur dvala ska inte aktivera nätverket.
 
-Nätverket ska vara lösenordsskyddat. Första lösenordet anges lokalt i include/config_password.h och får aldrig publiceras. 8–63 utskrivbara ASCII-tecken krävs. Ingen oskyddad reservanslutning får öppnas vid saknat eller ogiltigt lösenord. Standardnamnet är VesselDisplay och sidan nås på http://192.168.4.1/. En liten instruktion får visas högst upp i startpresentationen och försvinner vid nästa bild.
+Nätverket ska vara lösenordsskyddat. Första lösenordet anges lokalt i include/config_password.h och får aldrig publiceras. 8–63 utskrivbara ASCII-tecken krävs. Ingen oskyddad reservanslutning får öppnas vid saknat eller ogiltigt lösenord. Standardnamnet är VesselDisplay och sidan nås på http://192.168.4.1/. Nätverksnamn, det aktuella konfigurationslösenordet i klartext och webbadressen ska visas högst upp i startpresentationen och försvinna vid nästa bild. Långa lösenord radbryts utan att något tecken utelämnas. Hemnätverkets lösenord och API-nyckeln visas inte.
 
 Alla justerbara användarparametrar ska finnas på sidan:
 
@@ -183,7 +179,7 @@ Alla justerbara användarparametrar ska finnas på sidan:
 | Tidsgräns för anslutning och datahämtning | 60 sekunder; sidan tillåter 10–60 sekunder |
 | Konfigurationsnätverkets namn och lösenord | VesselDisplay och lokalt valt lösenord |
 
-Dagintervallet är fast fem minuter och tidszonen är svensk tid. Dessa är inte ändringsbara användarparametrar. Klockbilderna ändras fortsatt via lokal konvertering och USB-installation.
+Dagintervallet är fast fem minuter och tidszonen är svensk tid. Dessa är inte ändringsbara användarparametrar. Klockans rastertypsnitt ändras via lokal generering, ombyggnad och USB-installation.
 
 Sidan validerar alla fält före sparande. Inställningarna sparas beständigt tillsammans i separat NVS-namnrymd och överlever omstart, urladdat batteri och vanlig USB-installation utan flashradering. Tidigare TRMNL-inställningar ändras inte. Tomma hemlighetsfält behåller tidigare värden och hemligheter återges aldrig på sidan. Vid ändrad position eller radie nollställs fartygsminnet för det nya området.
 
@@ -220,8 +216,8 @@ Kriterierna nedan beskriver den fullständiga lösningens verifiering. Delar av 
 | A19 | Läs displayen på fyra respektive tre meters avstånd. | Klockan och fartygsinformationen bedöms mot läsbarhetsmålen, även med två fartyg och tidsrad. |
 | A20 | Mät batteritid vid dokumenterade driftförhållanden. | Minst en månads drift på en laddning är acceptabelt; längre batteritid eftersträvas. |
 | A21 | Visa samtliga 144 kombinationer av femminutersuttryck och timme. | Rätt överbild och timbild väljs, inklusive byte till nästa timme från minut 25 och runt tolv; inledande versal och avslutande punkt finns i bildtexten. |
-| A22 | Visa bilder med fyra gråtoner. | Överbilden är 800 × 200 och underbilden 800 × 280; bilderna fyller skärmen utan skalning eller beskärning, och gråtonerna bedöms på faktisk hårdvara. |
-| A23 | Ersätt en bild, konvertera, bygg om och installera via USB. | Den nya bilden visas och sparade inställningar finns kvar; bilderna kräver ingen extern tjänst under drift. |
+| A22 | Visa klocktext i fyra gråtoner. | Alla 144 uttryck använder 242 pixlar, två fasta rader och minst 15 pixlars marginal. Gråtoner och läsbarhet kontrolleras på faktisk hårdvara. |
+| A23 | Bygg och installera rastertypsnittsklockan via USB. | Texten ersätter bilderna och sparade inställningar finns kvar; texten kräver ingen extern tjänst under drift. |
 | A24 | Tillför ankrat fartyg (status 1), fartyg med 0 knop och status 0 samt fartyg med okänd status. | Ankrat fartyg visas och räknas aldrig; 0 knop eller okänd status utesluter inte i sig ett fartyg. Byte bort från ankrat följer övriga urvalsregler. |
 | A25 | Hämta Pelyr-snapshot och källregister. | Uppgifter hämtas utan strömlyssning, sparade uppgifter används enligt avsnitt 3, och alla tillämpliga källangivelser visas. |
 | A26 | Visa ett och två fartyg med å, ä, ö, långa namn, många eller få uppgifter samt samtliga felindikatorer. | Inga rader överlappar, namn kapas med ellips, okända rader saknas, footer har eget utrymme och statusindikatorer ligger helt innanför skärmen. |
@@ -286,3 +282,8 @@ Klocktexten på fartygssidan ska centreras horisontellt på hela skärmen, efter
 ### Release 0.3.8 – begripliga statusindikatorer
 
 Oförändrad yta 24×24 pixlar. Vänster hörn: WIFI och överstrukna radiovågor vid misslyckad Wi-Fi-anslutning; AIS och varningstriangel vid misslyckad fartygshämtning/presentation trots anslutning och betrodd tid. Höger hörn: TID och klockvarning vid utebliven NTP-synkronisering. Om flera funktioner fallerar kan båda hörnen markeras. AIS markeras inte när NTP är det enda kända felet och fartygshämtning inte kunde påbörjas. Små rasterbokstäver ersätter beroende av fontens baslinje. Tidigare gemensamma nätverkssymbol ersätts av dessa särskilda tillstånd. Inga ändringar i klockbilder, kalibrering eller uppdateringsschema.
+
+
+### Release 0.3.9 – textklocka och synligt konfigurationslösenord
+
+Avsnitt 4.2 ersätter tidigare bildkrav. Klockläget renderar två rader Gloucester med 242-pixlars storlek, 15-pixlars minsta marginal och fasta baslinjer 201/426. Alla 144 uttryck och lösenordsradbrytning upp till 63 tecken har datortestats med ritbiblioteket. Startbildens nätverksband visar konfigurationslösenordet tills nästa ordinarie bild. Endast detta tillfälliga nätverks lösenord visas. Fullständigt ESP32-bygge, fysisk läsbarhet och kontroll av att bandet försvinner vid övergången återstår. Äldre releaseavsnitt nedan/ovan beskriver respektive historiska version, inte det nya bildfria klockläget.

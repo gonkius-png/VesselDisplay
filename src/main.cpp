@@ -25,7 +25,7 @@
 #include "gloucester_clock.h"
 #include "status_icons.h"
 
-// VesselDisplay 0.3.8: bildklocka och Pelyr HTTPS.
+// VesselDisplay 0.3.9: Gloucester-klocka och Pelyr HTTPS.
 BBEPAPER display;
 static uint8_t* screenBuffer=nullptr;
 RTC_DATA_ATTR RcClock rcClock;
@@ -348,11 +348,28 @@ static void line(const String& text,int x,int baseline,int width,const uint8_t* 
     display.setCursor(x,baseline);display.print(clipped(text,width));
 }
 
+// Only the temporary configuration network password is displayed, never home Wi-Fi/API secrets.
+static void drawConfigurationHint(const String& name,const String& password,bool valid)
+{
+    display.fillRect(0,0,800,46,BBEP_GRAY3);
+    if(!valid){line("Konfiguration: lägg in lösenord i config_password.h.",12,20,776,Roboto_Black_10);return;}
+    line("Wi-Fi: "+name+"   http://192.168.4.1",12,13,776,Roboto_Black_10);
+    display.setFont(Roboto_Black_10);display.setTextColor(BBEP_GRAY0,BBEP_GRAY3);
+    display.setCursor(12,28);display.print("Lösenord:");
+    // Wrap even the widest 63-character password without ellipsis or lost characters.
+    int start=0,baseline=28;
+    while(start<int(password.length())){
+        int end=start;
+        while(end<int(password.length()) && textWidth(password.substring(start,end+1))<=680)end++;
+        if(end==start)end++;
+        display.setCursor(108,baseline);display.print(password.substring(start,end));
+        start=end;baseline+=15;
+    }
+}
+
 static String timePhrase(const tm& t)
 {
-    static const char* hours[]={"tolv","ett","två","tre","fyra","fem","sex","sju","åtta","nio","tio","elva"};
-    static const char* prefix[]={"Klockan är ","Fem över ","Tio över ","Kvart över ","Tjugo över ","Fem i halv ","Halv ","Fem över halv ","Tjugo i ","Kvart i ","Tio i ","Fem i "};
-    return String(prefix[t.tm_min/5])+hours[(t.tm_hour+(t.tm_min>=25))%12];
+    return swedishTimePhrase(t);
 }
 
 static String shipType(uint8_t type)
@@ -408,9 +425,9 @@ static void destinationLines(const String& text,int x,int& y,int width)
     if(remaining.length() && y<=SHIP_INFO_LAST){line(remaining,x,y,width);y+=SHIP_INFO_STEP;}
 }
 
-static void drawShip(const Ship& s,int x,int width,bool single)
+static void drawShip(const Ship& s,int x,int width,bool single,int nameBaseline=88)
 {
-    line(s.name[0]?String(s.name):"MMSI "+String(s.mmsi),x,88,width,single?Roboto_Black_32:Roboto_Black_24);
+    line(s.name[0]?String(s.name):"MMSI "+String(s.mmsi),x,nameBaseline,width,single?Roboto_Black_32:Roboto_Black_24);
     int y=SHIP_INFO_FIRST;
     String size;
     if(s.fields&HAS_LENGTH)size="Längd: "+String(s.length,0)+" m";
@@ -553,10 +570,10 @@ static void renderPresentation(time_t shownSlot,bool startup)
     if(count && !attributionLines(sourceText(selected,count),footer)){count=0;dataOk=false;}
     if(count){
         display.fillScreen(BBEP_GRAY3);
-        if(count==1)drawShip(ships[selected[0]],24,752,true);
+        if(count==1)drawShip(ships[selected[0]],24,752,true,startup?96:88);
         else{
-            drawShip(ships[selected[0]],20,364,false);
-            drawShip(ships[selected[1]],416,364,false);
+            drawShip(ships[selected[0]],20,364,false,startup?96:88);
+            drawShip(ships[selected[1]],416,364,false,startup?96:88);
             display.drawLine(400,38,400,306,BBEP_GRAY0);
         }
         if(count>2)line(String(count-2)+" ytterligare fartyg",416,23,330,Roboto_Black_10);
@@ -577,10 +594,7 @@ static void renderPresentation(time_t shownSlot,bool startup)
     else if(!startup && trustedTime && !dataOk)drawStatusIcon(display,12,12,STATUS_AIS);
     if(!startup && !receivedNtp)drawStatusIcon(display,766,12,STATUS_TIME);
     if(startup){
-        display.fillRect(0,0,800,30,BBEP_GRAY3);
-        String hint=validApPassword(config.apPassword) ? "Wi-Fi: "+config.apName+"   192.168.4.1"
-            : "Konfiguration: lägg in lösenord i config_password.h.";
-        line(hint,12,21,776,Roboto_Black_10);
+        drawConfigurationHint(config.apName,config.apPassword,validApPassword(config.apPassword));
     }
     lastUpdateMono=monoMs();if(trustedTime)lastShownSlot=shownSlot;
     display.writePlane(PLANE_BOTH);display.refresh(REFRESH_FULL,true);display.sleep(DEEP_SLEEP);
@@ -610,7 +624,7 @@ static void scheduleSleep()
 void setup()
 {
     Serial.begin(115200);
-    Serial.println("VesselDisplay 0.3.8 startar");
+    Serial.println("VesselDisplay 0.3.9 startar");
     bootMillis=millis();int64_t rawClock=clockUs();
     bool timedWake=esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_TIMER;timerWake=timedWake;
     if(!timedWake){
@@ -627,7 +641,7 @@ void setup()
         // Reservera den stora sammanhängande bufferten före TLS/Wi-Fi.
         if(initDisplay()){
             display.fillScreen(BBEP_GRAY3);
-            line("VesselDisplay 0.3.8",30,180,740,Roboto_Black_24);
+            line("VesselDisplay 0.3.9",30,180,740,Roboto_Black_24);
             line("Startar och hämtar tid och fartyg …",30,240,740);
             display.writePlane(PLANE_BOTH);
             display.refresh(REFRESH_FULL,true);display.sleep(DEEP_SLEEP);

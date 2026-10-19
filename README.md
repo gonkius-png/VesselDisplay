@@ -1,23 +1,29 @@
-# VesselDisplay 0.3.8 – uppstart och lokal konfigurering
+# VesselDisplay 0.3.9 – uppstart och lokal konfigurering
 
-TRMNL OG (2-bit), Arduino och PlatformIO på Windows. Dina egna klockbilder behålls. Ingen extern dator behövs under drift.
+TRMNL OG (2-bit), Arduino och PlatformIO på Windows. Klockläget ritas med Gloucester-text i två rader. Ingen extern dator behövs under drift.
 
-## Uppdatera från 0.3.7
+## Uppdatera från 0.3.8
 
 1. Säkerhetskopiera ditt fungerande projekt.
-2. Ersätt **src/main.cpp** och lägg till **src/status_icons.h** i projektets src-mapp. Äldre än 0.3.6 behöver också gloucester_clock.h.
-3. Behåll övriga filer, särskilt dina klockbilder, include/secrets.h och include/config_password.h. Behåll platformio.ini och vessel_partitions.csv från 0.3.2 eller senare.
+2. Ersätt **src/main.cpp** och **src/clock_text.h**. Lägg till **src/clock_face.h**.
+3. Behåll övriga filer, särskilt **include/secrets.h**, **include/config_password.h**, **src/gloucester_clock.h**, **src/status_icons.h**, **platformio.ini** och **vessel_partitions.csv**. Dina äldre klockbilder får ligga kvar men används inte av denna version. Vid uppdatering från äldre version: kopiera även övriga aktuella src-filer från paketet.
 4. Spara och bygg med Ctrl+Alt+B. Vid SUCCESS: starta med BOOT nedtryckt, ladda upp med Ctrl+Alt+U och starta sedan utan BOOT.
 
-Paketet innehåller även aktuella klockfiler från säkerhetskopian 16 oktober och det offentliga Pelyr-certifikatet, för återställning av projektet. Skriv inte över eventuella nyare egna klockbilder med säkerhetskopian. API-nyckel och nätverkslösenord ingår inte. För ett nytt projekt behöver dina lokala secrets.h och config_password.h läggas tillbaka; använd config_password.example.h som mall för lösenordsfilen.
+Paketet innehåller fullständig projektkälla, äldre klockbildsdata för återställning och det offentliga Pelyr-certifikatet. API-nyckel, nätverkslösenord och originalfonten GLECB.TTF ingår inte. För ett nytt projekt behövs dina lokala secrets.h och config_password.h. Inga nya bibliotek behövs. Befintliga sparade inställningar bevaras utan flashradering.
 
-Inga nya bibliotek behövs. Originalfonten GLECB.TTF ingår inte. Tidigare AIS-presentation, NTP vid varje väckning, RC-kalibrering och konfigurationssida behålls.
+### Nytt i 0.3.9
+
+- Konfigurationsnätverkets aktuella namn, lösenord och http://192.168.4.1 visas på startbilden medan konfigurationsfönstret är öppet. Ett långt lösenord delas utan borttagna tecken eller ellips. Uppgifterna försvinner vid nästa ordinarie bild. Hemnätverkets lösenord och Pelyr-nyckeln visas aldrig. Ändrat konfigurationslösenord visas vid nästa omstart, när det nya nätverket startas.
+- Klockläget använder Gloucester MT Extra Condensed Regular, samma typsnitt och tidsuttryck som fartygssidan. Alla uttryck har fast 242-pixlars textstorlek, kerning, fyra gråtoner och ingen punkt. Två ord bryts efter första ordet; tre/fyra ord efter andra. Raderna centreras var för sig. Baslinjerna är fasta, y=201 och y=426, med minst 15 pixlars marginal till synlig text i vanlig klockvisning. Startens konfigurationsband och felindikatorer är separata överlägg.
+- Fartygssidans mindre, centrerade Gloucester-klocka och övrig AIS-, tids- och dvalalogik behålls.
+
+Datortest med ritbiblioteket har kontrollerat alla 144 uttryck, 15-pixlarsmarginalerna, fartygssidans textbredder och lösenord med 63 tecken. Förhandsvisningar finns i previews. Fullständigt ESP32-bygge och hårdvaruprov återstår; PlatformIO kunde inte installera plattformen i denna miljö.
 
 ## Konfigurera från dator eller telefon
 
 Vid varje uppstart från strömbrytaren hämtas tid och fartyg. En första presentation visas direkt efter hämtningen, med SVEA tillåten. Om SVEA är ankrad visas hon fortfarande aldrig. Vid fler fartyg används det vanliga urvalet: de två närmaste.
 
-Därefter visas nätverket **VesselDisplay** (om du inte ändrat namnet). Anslut med lösenordet från config_password.h. Nätverket har inget internet; välj att stanna ansluten om Windows eller telefonen frågar. Öppna **http://192.168.4.1/** i webbläsaren. Om sidan inte öppnas automatiskt skriver du adressen själv. Använd http, inte https.
+Därefter visas nätverket **VesselDisplay** (om du inte ändrat namnet). Anslut med lösenordet som visas på displayen. Första lösenordet hämtas från config_password.h; ett senare sparat lösenord används vid nästa omstart. Nätverket har inget internet; välj att stanna ansluten om Windows eller telefonen frågar. Öppna **http://192.168.4.1/** i webbläsaren. Om sidan inte öppnas automatiskt skriver du adressen själv. Använd http, inte https.
 
 Sidan visar klockslaget då nätverket stängs. Spara före den tiden. Nätverket stängs även om någon är ansluten, även om inget har sparats och även efter att du sparat. Sparandet förlänger inte tiden. Displayens första bild ligger kvar medan sidan är öppen.
 
@@ -41,9 +47,9 @@ Tomma lösenords-/nyckelfält behåller sparade värden. För öppet hemnätverk
 
 Inställningarna skrivs som en sammanhängande post i NVS-namnrymden vesseldisplay. Befintliga TRMNL-inställningar ändras inte. Vid ändrad position eller radie startas fartygens upptäcktstider om eftersom området ändrats. Sparade parametrar överlever vanlig USB-installation; full flashradering tar bort dem. Fabriksåterställningsknapp är ännu inte implementerad.
 
-## Klockbilder
+## Klockans typsnitt
 
-Dina fungerande clock_text.h och clock_assets.h ska behållas. För framtida bildbyte kan `tools/convert_clock_png.py` användas med de 24 PNG-filerna i `clock-images/png`, top_00.png till top_55.png och hour_01.png till hour_12.png. Kör `py -m pip install pillow` och därefter `py tools/convert_clock_png.py`. Bygg och ladda upp igen.
+src/clock_face.h innehåller det stora rastertypsnittet för klockläget, src/gloucester_clock.h det mindre för fartygssidan. Ingen typsnittsfil eller bild hämtas under drift. Tidigare clock_assets.h och konverteringsverktyget finns kvar som äldre material och används inte av den nya klockan. För att återskapa stora fontfilen från din lokala GLECB.TTF: installera Pillow och kör `py tools/generate_clock_face.py GLECB.TTF src`. Originalfonten ska inte läggas i GitHub eller i releasepaket.
 
 ## Verifiering och kvarvarande arbete
 
