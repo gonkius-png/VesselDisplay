@@ -52,7 +52,7 @@ Tiden visas som svensk text i 12-timmarsformat, utan datum eller avslutande punk
 
 - Gloucester MT Extra Condensed Regular, samma typsnitt och tidsuttryck som på fartygssidan. Fast storlek 242 pixlar för alla uttryck, med typsnittets kerning och fyra gråtoner (0, 85, 170, 255).
 - Alltid två horisontellt centrerade rader. Två ord: radbrytning efter första ordet. Tre eller fyra ord: radbrytning efter andra ordet. Exempel: ”Fem över” / ”halv tolv”.
-- Fasta baslinjer y=201 och y=426 på 800×480 pixlar. Minst 15 pixlars marginal till textens synliga pixlar runt om, utan individuell skalning eller anpassning av radavstånd mellan uttrycken. För kortare rader är sidomarginalen större eftersom de centreras.
+- Fasta baslinjer y=211 och y=426 på 800×480 pixlar. Minst 15 pixlars marginal till textens synliga pixlar runt om, utan individuell skalning eller anpassning av radavstånd mellan uttrycken. För kortare rader är sidomarginalen större eftersom de centreras.
 - Minuterna 00–20 använder aktuell timme; minuterna 25–55 nästa timme. Timmen visas i 12-timmarsform. Inledande versal, ingen slutpunkt.
 - Det stora rastertypsnittet och dess kerningtabell ligger lokalt i src/clock_face.h; original-TTF publiceras inte. Ingen extern tjänst krävs för att rita texten. Sparade inställningar bevaras vid USB-uppdatering.
 - Felindikatorer och startens tillfälliga konfigurationsband får överlagras separat. Marginalkravet avser klocktexten i vanlig visning. Fartygssidans mindre Gloucester-text behålls.
@@ -287,3 +287,8 @@ Oförändrad yta 24×24 pixlar. Vänster hörn: WIFI och överstrukna radiovågo
 ### Release 0.3.9 – textklocka och synligt konfigurationslösenord
 
 Avsnitt 4.2 ersätter tidigare bildkrav. Klockläget renderar två rader Gloucester med 242-pixlars storlek, 15-pixlars minsta marginal och fasta baslinjer 201/426. Alla 144 uttryck och lösenordsradbrytning upp till 63 tecken har datortestats med ritbiblioteket. Startbildens nätverksband visar konfigurationslösenordet tills nästa ordinarie bild. Endast detta tillfälliga nätverks lösenord visas. Fullständigt ESP32-bygge, fysisk läsbarhet och kontroll av att bandet försvinner vid övergången återstår. Äldre releaseavsnitt nedan/ovan beskriver respektive historiska version, inte det nya bildfria klockläget.
+
+
+### Release 0.3.10 – översta klockraden sänks 10 pixlar
+
+Godkänd förhandsvisning införs i klockläget: första baslinjen ändras från 201 till 211. Andra baslinjen är oförändrad, 426. Samma 242-pixlarsstorlek, kerning, centrering, radbrytning och minst 15 pixlars kantmarginal behålls. Ingen annan funktion ändras. Versionsmärkning och dokumentation uppdateras. Alla 144 uttryck har datortestats; ESP32-bygge och hårdvaruprov återstår.

@@ -1,23 +1,19 @@
-# VesselDisplay 0.3.9 – uppstart och lokal konfigurering
+# VesselDisplay 0.3.10 – uppstart och lokal konfigurering
 
 TRMNL OG (2-bit), Arduino och PlatformIO på Windows. Klockläget ritas med Gloucester-text i två rader. Ingen extern dator behövs under drift.
 
-## Uppdatera från 0.3.8
+## Uppdatera från 0.3.9
 
 1. Säkerhetskopiera ditt fungerande projekt.
-2. Ersätt **src/main.cpp** och **src/clock_text.h**. Lägg till **src/clock_face.h**.
-3. Behåll övriga filer, särskilt **include/secrets.h**, **include/config_password.h**, **src/gloucester_clock.h**, **src/status_icons.h**, **platformio.ini** och **vessel_partitions.csv**. Dina äldre klockbilder får ligga kvar men används inte av denna version. Vid uppdatering från äldre version: kopiera även övriga aktuella src-filer från paketet.
-4. Spara och bygg med Ctrl+Alt+B. Vid SUCCESS: starta med BOOT nedtryckt, ladda upp med Ctrl+Alt+U och starta sedan utan BOOT.
+2. Ersätt **src/clock_text.h** och **src/main.cpp**. Den senare filen ändrar endast versionsnumret.
+3. Behåll alla övriga filer, särskilt **include/secrets.h**, **include/config_password.h**, **src/clock_face.h**, **platformio.ini** och **vessel_partitions.csv**.
+4. Bygg med Ctrl+Alt+B. Vid SUCCESS: starta med BOOT nedtryckt, ladda upp med Ctrl+Alt+U och starta sedan utan BOOT.
 
-Paketet innehåller fullständig projektkälla, äldre klockbildsdata för återställning och det offentliga Pelyr-certifikatet. API-nyckel, nätverkslösenord och originalfonten GLECB.TTF ingår inte. För ett nytt projekt behövs dina lokala secrets.h och config_password.h. Inga nya bibliotek behövs. Befintliga sparade inställningar bevaras utan flashradering.
+### Nytt i 0.3.10
 
-### Nytt i 0.3.9
+Endast klocklägets översta rad flyttas 10 pixlar nedåt: baslinje y=211 i stället för 201. Nedersta raden ligger kvar på y=426. Textstorlek 242 pixlar, kerning, centrering, radbrytning och allt annat i programfunktionen är oförändrat från 0.3.9. De godkända förhandsvisningarna finns i previews och design/clock-text/preview-top-plus-10 på GitHub. Alla 144 uttryck har datortestats mot marginalerna. ESP32-bygge och hårdvaruprov återstår i VS Code.
 
-- Konfigurationsnätverkets aktuella namn, lösenord och http://192.168.4.1 visas på startbilden medan konfigurationsfönstret är öppet. Ett långt lösenord delas utan borttagna tecken eller ellips. Uppgifterna försvinner vid nästa ordinarie bild. Hemnätverkets lösenord och Pelyr-nyckeln visas aldrig. Ändrat konfigurationslösenord visas vid nästa omstart, när det nya nätverket startas.
-- Klockläget använder Gloucester MT Extra Condensed Regular, samma typsnitt och tidsuttryck som fartygssidan. Alla uttryck har fast 242-pixlars textstorlek, kerning, fyra gråtoner och ingen punkt. Två ord bryts efter första ordet; tre/fyra ord efter andra. Raderna centreras var för sig. Baslinjerna är fasta, y=201 och y=426, med minst 15 pixlars marginal till synlig text i vanlig klockvisning. Startens konfigurationsband och felindikatorer är separata överlägg.
-- Fartygssidans mindre, centrerade Gloucester-klocka och övrig AIS-, tids- och dvalalogik behålls.
-
-Datortest med ritbiblioteket har kontrollerat alla 144 uttryck, 15-pixlarsmarginalerna, fartygssidans textbredder och lösenord med 63 tecken. Förhandsvisningar finns i previews. Fullständigt ESP32-bygge och hårdvaruprov återstår; PlatformIO kunde inte installera plattformen i denna miljö.
+Paketet innehåller hela projektkällan. Vid uppdatering från äldre versioner än 0.3.9 behövs även aktuella övriga src-filer, inklusive clock_face.h. Lokala lösenord och API-nycklar ingår inte och ska behållas i ditt projekt. Konfigurationslösenordet visas på startbilden som i 0.3.9.
 
 ## Konfigurera från dator eller telefon
 

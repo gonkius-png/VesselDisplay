@@ -20,7 +20,7 @@ static void drawSwedishClock(BBEPAPER& display, const tm& t)
     int first=phrase.indexOf(' '), second=phrase.indexOf(' ',first+1);
     int cut=second<0?first:second;
     String rows[]={phrase.substring(0,cut),phrase.substring(cut+1)};
-    const int baselines[]={201,426};
+    const int baselines[]={211,426};
     display.fillScreen(BBEP_GRAY3);
     for(int i=0;i<2;i++){
         int width=clockFaceClockWidth(rows[i].c_str());

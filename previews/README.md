@@ -1,5 +1,5 @@
-# Version 0.3.9, datortestade förhandsvisningar
+# Version 0.3.10 – godkända klockexempel
 
-800×480 pixlar, ritade med firmware-rastertypsnitten och bb_epaper. startup-example.png visar ett påhittat lösenord, inte en enhets riktiga uppgifter. Hela fartygssidan visas inte i denna förenklade startförhandsvisning. Fartygsnamnet flyttas i firmware åtta pixlar nedåt enbart under startbilden för extra plats under nätverksbandet.
+Bilderna clock-fem-over-halv-tolv.png och halv-tva.png är 800×480 pixlar och ritade med firmware-fonten. Endast översta raden har sänkts 10 pixlar, till baslinje 211. Nedersta raden är kvar på 426 och storleken är 242 pixlar.
 
-Alla 144 klockuttryck har kontrollerats mot 15-pixlarsmarginalen. Klocklägets font är 242 pixlar med fasta baslinjer 201/426. Lösenordsradbrytningen har kontrollerats upp till 63 tecken, även breda tecken. ESP32-bygget kunde inte utföras: PlatformIO misslyckades med plattformsinstallationen (HTTPClientError). Bygg och prova på enheten i VS Code.
+startup-example.png är en oförändrad förenklad illustration från 0.3.9, med påhittat lösenord. Hårdvaruprov återstår.

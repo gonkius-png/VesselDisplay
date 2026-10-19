@@ -25,7 +25,7 @@
 #include "gloucester_clock.h"
 #include "status_icons.h"
 
-// VesselDisplay 0.3.9: Gloucester-klocka och Pelyr HTTPS.
+// VesselDisplay 0.3.10: Gloucester-klocka och Pelyr HTTPS.
 BBEPAPER display;
 static uint8_t* screenBuffer=nullptr;
 RTC_DATA_ATTR RcClock rcClock;
@@ -624,7 +624,7 @@ static void scheduleSleep()
 void setup()
 {
     Serial.begin(115200);
-    Serial.println("VesselDisplay 0.3.9 startar");
+    Serial.println("VesselDisplay 0.3.10 startar");
     bootMillis=millis();int64_t rawClock=clockUs();
     bool timedWake=esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_TIMER;timerWake=timedWake;
     if(!timedWake){
@@ -641,7 +641,7 @@ void setup()
         // Reservera den stora sammanhängande bufferten före TLS/Wi-Fi.
         if(initDisplay()){
             display.fillScreen(BBEP_GRAY3);
-            line("VesselDisplay 0.3.9",30,180,740,Roboto_Black_24);
+            line("VesselDisplay 0.3.10",30,180,740,Roboto_Black_24);
             line("Startar och hämtar tid och fartyg …",30,240,740);
             display.writePlane(PLANE_BOTH);
             display.refresh(REFRESH_FULL,true);display.sleep(DEEP_SLEEP);

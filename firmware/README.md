@@ -1,9 +1,7 @@
 # VesselDisplay firmware
 
-Senast: [VesselDisplay-Pelyr-0.3.9.zip](VesselDisplay-Pelyr-0.3.9.zip).
+Senast: [VesselDisplay-Pelyr-0.3.10.zip](VesselDisplay-Pelyr-0.3.10.zip).
 
-Klockläget använder Gloucester-text i två rader med 242-pixlars storlek och minst 15 pixlars marginal. Startbilden visar konfigurationsnätverkets lösenord, namn och webbadress.
+Endast klocklägets översta rad sänks 10 pixlar. Storlek och nedersta rad behålls. Från 0.3.9: ersätt src/clock_text.h och src/main.cpp (versionsmärkning). Behåll övriga filer och lokala lösenord/nycklar. Se [installationsanvisningen](../README.md).
 
-Från 0.3.8: ersätt src/main.cpp och src/clock_text.h, lägg till src/clock_face.h. Behåll lokala secrets.h och config_password.h samt övriga projektfiler. Se [installationsanvisningen](../README.md).
-
-Alla 144 tidsuttryck och lösenordsradbrytning har datortestats. ESP32-bygge och prov på displayen återstår.
+Alla 144 uttryck är datortestade. ESP32-bygge och hårdvaruprov återstår i VS Code.
