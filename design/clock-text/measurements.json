@@ -5,11 +5,11 @@
     800,
     480
   ],
-  "min_margin": 10,
-  "line_gap": 8,
+  "min_margin": 15,
+  "line_gap": 0,
   "baselines": [
-    197,
-    430
+    201,
+    426
   ],
   "line_top": -186,
   "line_bottom": 39,
