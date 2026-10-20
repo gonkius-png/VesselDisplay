@@ -1,31 +1,20 @@
-# Gloucester för VesselDisplays klockrad
+# Gloucester-rastertypsnitt
 
-Rastertypsnitt från användarens Gloucester MT Extra Condensed Regular, GLECB.TTF. Originalfilen ingår inte och publiceras inte. Avsett för användarens privata VesselDisplay-projekt.
+Gloucester MT Extra Condensed Regular används för båda klockpresentationerna. Färdiga fyrgråtonstypsnitt och kerningtabeller finns i `src/` och räcker för att bygga programmet:
 
-- Fast rasterstorlek: 148 pixlar (em), samma storlek för alla klockuttryck.
-- 28 tecken för de svenska klockuttrycken, inklusive å, ä och ö. Fyra gråtoner, kerning och RLE-komprimerade teckenbilder.
-- Längsta verkliga fras: Fem över halv elva, 756 pixlar.
-- Fem över halv tolv: 742 pixlar. Tillgänglig bredd 760 av displayens 800 pixlar, med 20 pixlars vänstermarginal. Kortare fraser behåller samma storlek och är vänsterställda.
-- Ingen avslutande punkt på fartygssidans klockrad. Huvudklockans färdiga bilder ändras inte.
-- Alla fraser tillsammans kräver en höjd på 138 pixlar, inklusive underhäng i t.ex. tjugo/sju. Vid baslinje 432 upptas y=318–455. Fartygsinformationen måste därför avslutas ovanför detta band.
-- Rasterdata 25 086 byte, plus teckenmått och kerning. Ingen heapallokering behövs för ritningen.
+| Presentation | Fil | Storlek |
+| --- | --- | --- |
+| Klockläge, två rader | `src/clock_face.h` | 242 pixlar |
+| Fartygssidans centrerade tidsrad | `src/gloucester_clock.h` | 148 pixlar |
 
-## Filer
+Originalfilen `GLECB.TTF` ingår inte. Generering kräver tillgång till den egna fontfilen, Python och Pillow. Kör från projektets huvudmapp:
 
-gloucester_clock.h innehåller teckenbilder och drawGloucesterClock(BBEPAPER&, const char*, x, baseline). Standard x=20, baslinje=432. gloucesterClockWidth(const char*) mäter synliga textpixlar. Rensa textbandet med vit bakgrund före ritning. Snittet stöder enbart klockuttryckens tecken; det är inte ett fullständigt allmänt texttypsnitt.
+```powershell
+py -m pip install pillow
+py tools/generate_clock_face.py C:\sokvag\GLECB.TTF work\clock-font
+py fonts/gloucester/generate_gloucester.py C:\sokvag\GLECB.TTF work\ship-font
+```
 
-Gloucester-klocktext.png visar tre exempel i faktisk pixelstorlek. Fem-over-halv-tolv.png visar bara en klockrad. measurements.json innehåller alla 144 bredder.
+Verktygen skapar respektive fontheader och, för fartygssidans verktyg, mätdata och fontprov. Kontrollera resultatet innan motsvarande header kopieras till `src/`. Originalfonten kopieras inte in i utdata. Verktygen ändrar inte klockans placering; den styrs av firmware.
 
-Typsnittet är infört i firmware 0.3.6. Installera paketet firmware/VesselDisplay-Pelyr-0.3.6.zip enligt projektets README. Detta fristående fontpaket innehåller ingen main.cpp. Firmware använder baslinje 430, vilket ger textband y=316–453. Övriga fartygstypsnitt och huvudklockans bilder behålls.
-
-## Återskapa med din lokala fontfil
-
-Installera Pillow med py -m pip install pillow. Kör sedan:
-
-    py generate_gloucester.py "C:\din-mapp\GLECB.TTF" output
-
-Typsnittsfilen kopieras inte till resultatmappen. Generatorn använder din lokala licensierade fontfil; behåll originalet lokalt.
-
-## Kontroll
-
-Alla 144 uttryck ryms inom 760 pixlar. RLE-kodning har återavkodats och kontrollerats. C++-ritaren har provats med minneskontroll och jämförts pixel för pixel mot PNG-exemplet. Prov på själva e-pappersdisplayen återstår.
+Typsnittet innehåller tecknen som behövs för de 144 svenska klockuttrycken, inklusive å, ä och ö. Kerning hämtas från fonten. Ingen slutpunkt används. Hela fontfilen distribueras inte och någon fontfil behövs inte på enheten.

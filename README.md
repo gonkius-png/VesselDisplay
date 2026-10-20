@@ -1,118 +1,73 @@
-# VesselDisplay 0.3.10 – uppstart och lokal konfigurering
+# VesselDisplay
 
-TRMNL OG (2-bit), Arduino och PlatformIO på Windows. Klockläget ritas med Gloucester-text i två rader. Ingen extern dator behövs under drift.
+**Version 0.3.10 · TRMNL OG · 800 × 480 pixlar · fyra gråtoner**
 
-## Uppdatera från 0.3.9
+VesselDisplay visar svensk klocktext och information om de närmaste fartygen i Bråviken. Allt körs på displayens ESP32-C3. Den hämtar tid via NTP och fartygsuppgifter via Pelyr, utan separat server eller TRMNL:s molntjänst.
 
-1. Säkerhetskopiera ditt fungerande projekt.
-2. Ersätt **src/clock_text.h** och **src/main.cpp**. Den senare filen ändrar endast versionsnumret.
-3. Behåll alla övriga filer, särskilt **include/secrets.h**, **include/config_password.h**, **src/clock_face.h**, **platformio.ini** och **vessel_partitions.csv**.
-4. Bygg med Ctrl+Alt+B. Vid SUCCESS: starta med BOOT nedtryckt, ladda upp med Ctrl+Alt+U och starta sedan utan BOOT.
+Klockan använder Gloucester i två centrerade rader. Fartyg inom den inställda radien visas med namn, tillgängliga mått, fart/kurs, destinationshamn och ETA. Ankrade fartyg filtreras bort. SVEA tillåts bara i första presentationen efter omstart, för funktionskontroll.
 
-### Nytt i 0.3.10
+- [Specifikation](SPECIFIKATION.md)
+- [Källkodspaket 0.3.10](https://github.com/gonkius-png/VesselDisplay/blob/main/firmware/VesselDisplay-Pelyr-0.3.10.zip)
+- [Förhandsvisningar](previews/README.md)
 
-Endast klocklägets översta rad flyttas 10 pixlar nedåt: baslinje y=211 i stället för 201. Nedersta raden ligger kvar på y=426. Textstorlek 242 pixlar, kerning, centrering, radbrytning och allt annat i programfunktionen är oförändrat från 0.3.9. De godkända förhandsvisningarna finns i previews och design/clock-text/preview-top-plus-10 på GitHub. Alla 144 uttryck har datortestats mot marginalerna. ESP32-bygge och hårdvaruprov återstår i VS Code.
+## Installera i VS Code på Windows
 
-Paketet innehåller hela projektkällan. Vid uppdatering från äldre versioner än 0.3.9 behövs även aktuella övriga src-filer, inklusive clock_face.h. Lokala lösenord och API-nycklar ingår inte och ska behållas i ditt projekt. Konfigurationslösenordet visas på startbilden som i 0.3.9.
+1. Installera VS Code och tillägget **PlatformIO IDE**.
+2. Ladda ner ZIP-paketet med länken ovan och packa upp det. Öppna projektmappen som innehåller `platformio.ini` via **File → Open Folder**. Bekräfta **Trust** för projektmappen.
+3. Lägg tillbaka dina lokala `include/secrets.h` och `include/config_password.h`. De ingår inte i GitHub eller ZIP-paketet. Använd mallen nedan om de behöver skapas.
+4. Bygg med **Ctrl+Alt+B**. Vänta på **SUCCESS**.
+5. Anslut displayen med **BOOT nedtryckt** för att få USB-uppladdningsporten. Ladda upp med **Ctrl+Alt+U**. På den använda Windows-datorn har porten varit COM4; portnumret kan skilja sig på andra datorer.
+6. Starta displayen utan BOOT nedtryckt. Låt den hämta tid och fartyg och öppna konfigurationsnätverket.
 
-## Konfigurera från dator eller telefon
+Vid arbete i ett befintligt projekt: säkerhetskopiera det först och kopiera aktuella `src/`, `tools/`, `platformio.ini` och `vessel_partitions.csv`. Behåll dina lokala hemlighetsfiler och skriv inte över dem. En vanlig uppladdning utan full flashradering bevarar inställningarna i NVS. Ingen uppladdning av separat filsystem krävs.
 
-Vid varje uppstart från strömbrytaren hämtas tid och fartyg. En första presentation visas direkt efter hämtningen, med SVEA tillåten. Om SVEA är ankrad visas hon fortfarande aldrig. Vid fler fartyg används det vanliga urvalet: de två närmaste.
+`include/secrets.h` innehåller Pelyr-nyckeln:
 
-Därefter visas nätverket **VesselDisplay** (om du inte ändrat namnet). Anslut med lösenordet som visas på displayen. Första lösenordet hämtas från config_password.h; ett senare sparat lösenord används vid nästa omstart. Nätverket har inget internet; välj att stanna ansluten om Windows eller telefonen frågar. Öppna **http://192.168.4.1/** i webbläsaren. Om sidan inte öppnas automatiskt skriver du adressen själv. Använd http, inte https.
+```cpp
+#pragma once
+#define PELYR_API_KEY "DIN-PELYR-NYCKEL"
+```
 
-Sidan visar klockslaget då nätverket stängs. Spara före den tiden. Nätverket stängs även om någon är ansluten, även om inget har sparats och även efter att du sparat. Sparandet förlänger inte tiden. Displayens första bild ligger kvar medan sidan är öppen.
+Kopiera `include/config_password.example.h` till `include/config_password.h` och byt malltexten mot ett eget lösenord med 8–63 utskrivbara ASCII-tecken. Detta är lösenordet för enhetens tillfälliga konfigurationsnätverk. Publicera inte dessa två lokala filer.
 
-Vid nästa ordinarie uppdatering stängs nätverket, nya inställningar läses och ett nytt Pelyr-anrop görs. SVEA filtreras då bort. Hämtningen och själva e-pappersuppdateringen tar en kort stund efter nätverkets stängning. Ändrat namn eller lösenord för konfigurationsnätverket börjar användas vid nästa uppstart; den nuvarande anslutningen påverkas inte av sparandet.
+## Konfigurera enheten
 
-Uppvaknanden ur dvala öppnar inte sidan och tillåter inte SVEA. Starta om med strömbrytaren om du vill konfigurera igen. Om NTP saknas vid uppstart finns sidan ändå i högst fem minuter; därefter återupptas vanlig drift. Saknat eller ogiltigt lokalt lösenord ger inget öppet reservnät, utan en instruktion på startbilden.
+Vid omstart visas en första presentation och ett skyddat Wi-Fi-nätverk öppnas, normalt **VesselDisplay**. Nätverksnamn, lösenord och **http://192.168.4.1/** visas högst upp på displayen. Anslut telefonen eller datorn till nätverket och öppna adressen i webbläsaren. Nätverket har inget internet; välj att stanna ansluten om operativsystemet frågar.
 
-## Inställningarna
+På sidan kan du ändra hemnätverk, Pelyr-nyckel, position, radie, visningstidsgräns, nattider, nattintervall, försprång, NTP-server, RC-kalibreringsintervall och konfigurationsnätverkets namn/lösenord. Gränser och standardvärden finns i specifikationen. Tomma hemlighetsfält behåller sparade värden. Hemnätverkets lösenord och API-nyckeln visas inte på displayen eller i formuläret.
 
-- Position: latitud −85 till 85, longitud −180 till 180. Standard 58.638306, 16.630469.
-- Radie: 0,1–20 km, standard 4 km. Stort område kan ge fler fartyg än prototypens svar-/minnesgränser klarar.
-- Visningstidsgräns: 5–1440 minuter, standard 60.
-- Nattens start och slut: standard 22:00–07:00. Start och slut får inte vara samma tid. Även ett nattfönster som inte passerar midnatt stöds.
-- Nattintervall: 5, 10, 15, 20, 30 eller 60 minuter. Standard 15. Dagintervallet är fast fem minuter.
-- Försprång: 0–120 sekunder, standard 60. Tidszon är svensk tid med automatisk sommar- och vintertid.
-- Hämtningstid: 10–60 sekunder, standard 60. Blockerande nätverksanrop kan fortfarande överskrida budgeten; måste mätas på hårdvaran.
-- NTP-server: standard pool.ntp.org.
-- Wi-Fi-namn och lösenord, Pelyr-nyckel samt konfigurationsnätverkets namn och lösenord.
+Spara före sluttiden som sidan anger. Nätverket stänger vid nästa planerade uppdatering även om en klient är ansluten eller du har sparat. Utan tillförlitlig tid är fönstret högst fem minuter. Därefter hämtas nya data och normal drift med deep sleep fortsätter. Startbildens nätverksband försvinner och SVEA filtreras bort. Timeruppvaknande öppnar inte sidan; starta om om du vill konfigurera igen.
 
-Tomma lösenords-/nyckelfält behåller sparade värden. För öppet hemnätverk används den uttryckliga kryssrutan. Tomt Wi-Fi-namn använder tidigare TRMNL-uppgifter från wificaptive. Ny Pelyr-nyckel ersätter den tidigare; annars används din befintliga secrets.h tills en nyckel sparats på sidan. Hemligheter återges inte i formuläret.
+Ändrat namn/lösenord för konfigurationsnätverket används vid nästa omstart. Om inget eget hemnätverk har angetts kan befintliga TRMNL-nätverksuppgifter användas. En helt tom enhet behöver konfigureras med hemnätverk på sidan.
 
-Inställningarna skrivs som en sammanhängande post i NVS-namnrymden vesseldisplay. Befintliga TRMNL-inställningar ändras inte. Vid ändrad position eller radie startas fartygens upptäcktstider om eftersom området ändrats. Sparade parametrar överlever vanlig USB-installation; full flashradering tar bort dem. Fabriksåterställningsknapp är ännu inte implementerad.
+## Normal drift
 
-## Klockans typsnitt
+Standardradien är **4 km** runt **58.638306, 16.630469**. Högst två fartyg visas med detaljer, närmast till vänster. Ett fartyg döljs efter normalt 60 minuters sammanhängande vistelse.
 
-src/clock_face.h innehåller det stora rastertypsnittet för klockläget, src/gloucester_clock.h det mindre för fartygssidan. Ingen typsnittsfil eller bild hämtas under drift. Tidigare clock_assets.h och konverteringsverktyget finns kvar som äldre material och används inte av den nya klockan. För att återskapa stora fontfilen från din lokala GLECB.TTF: installera Pillow och kör `py tools/generate_clock_face.py GLECB.TTF src`. Originalfonten ska inte läggas i GitHub eller i releasepaket.
+Dagintervallet är fem minuter; natten 22:00–07:00 använder normalt 15 minuter. Displayen vaknar normalt en minut före tidsfrasen, kontrollerar NTP, hämtar AIS, uppdaterar direkt och går i djup dvala. RC-timerkorrektionen räknas normalt om var fjärde timme. Ingen väntan till exakt bildtid görs.
 
-## Verifiering och kvarvarande arbete
+| Symbol | Betydelse |
+| --- | --- |
+| WIFI med överstrukna vågor | Senaste Wi-Fi-anslutningen misslyckades. |
+| AIS med varningstriangel | Fartygsdata eller nödvändig källangivelse kunde inte visas. |
+| TID med klockvarning | NTP-synkronisering saknas. |
 
-Datortester har verifierat fartygsurval, tillfälligt SVEA-undantag, ankringsfilter, giltiga parametrar, dag/nattschema, fryst sluttid och femminutersreserv vid saknad NTP. Formuläret har testats med simulerade Wi-Fi-/webb-/NVS-anrop: fältvalidering, tokenkontroll, HTML-escaping, hemligheter som inte visas, sparande och avstängning av radion. Mocktestet verifierar inte verklig radio, flashlagring eller ArduinoJson.
+Status kontrolleras igen vid nästa uppdatering. Enheten används med USB-ström. Firmware innehåller inte batterimätning, batterivarning, laddningsstyrning eller fabriksåterställning.
 
-Fullständigt ESP32-bygge och prov på displayen återstår i ditt Windows-projekt. Kontrollera att nätverket kommer upp, sidan går att nå, sparade värden finns kvar efter omstart, nätverket stängs och SVEA döljs vid nästa bild. Testa därefter återgång till normal dvala. Den extra startbilden och första schemauppdateringen får ligga mindre än fem minuter från varandra. Vanlig drift följer tidsfrasernas femminuters-/nattschema; faktisk bildtid varierar med väckningsfel och hämtningstid. Ingen väntespärr håller enheten vaken till exakt bildtid.
+## Projektets filer
 
-Batterimätning, batterivarning och full fabriksåterställning ingår inte i denna version. Minnesgränserna är fortsatt 32 fartyg, åtta källidentifierare och 32 kB per HTTP-svar. Trunkerat svar, full tabell och saknad attribution ger klockläge med felikon. Källangivelsen behålls i halv storlek längst ner till höger.
+| Plats | Innehåll |
+| --- | --- |
+| `src/` | Firmware, rastertypsnitt och lokalt hamnregister. |
+| `include/` | Offentligt Pelyr-CA-certifikat och lösenordsmall; lokala hemligheter läggs här. |
+| `platformio.ini`, `vessel_partitions.csv` | Bibliotek, kortinställningar och flashlayout. |
+| `data/` | Hamnregistrets CSV-underlag, källa och licens. |
+| `tools/generate_clock_face.py` | Generering av klocklägets stora rastertypsnitt. |
+| `fonts/gloucester/` | Verktyg och anvisning för fartygssidans mindre rastertypsnitt. |
+| `tests/` | Datortester för urval, inställningar, tid, ETA och konfigurationsformulär. |
+| `previews/` | Aktuella klockexempel och statusindikatorer. |
+| `firmware/` | Installationspaket för lokalt bygge. |
 
-## Korrigering i 0.3.4
+Originalfonten `GLECB.TTF` ingår inte. De färdiga rastertypsnitten räcker för att bygga och köra programmet. För att generera om dem krävs din lokala fontfil, Python och Pillow. Läs [typsnittsanvisningen](fonts/gloucester/README.md).
 
-Skärmminnet reserveras före nätverkshämtning för att minska risken för fragmentering. En omedelbar startbild visar versionsnummer innan Wi-Fi/TLS används. Misslyckad skärmallokering avbryter inte längre startens konfigurationsförsök. USB-logg skriver ledigt heapminne före och efter hämtning. Denna ändring adresserar en möjlig orsak till utebliven start i 0.3.0; orsaken är ännu inte bekräftad på hårdvaran.
-
-## Apppartition i 0.3.4
-
-Den uppladdade 0.3.1-binären är 1 348 288 byte, större än standardpartitionens 1 310 720 byte. Byggets storleksrad räknade mindre än den kompletta binären. 0.3.4 använder vessel_partitions.csv med en 2 MiB factory-app på samma startadress 0x10000. NVS ligger kvar på 0x9000 med storlek 0x5000. Wi-Fi och sparade parametrar ska därmed behållas utan flashradering. OTA-uppdatering ingår inte. Kopiera både platformio.ini och vessel_partitions.csv till projektets huvudmapp. Gör PlatformIO Clean, bygg och ladda upp. Fullständigt prov på displayen återstår.
-
-## Ändringar i 0.3.4
-
-Skärmbufferten behålls genom start, konfigurering och första ordinarie uppdatering i stället för att frigöras och återallokeras efter webbserverns nätverksarbete. Detta adresserar en möjlig orsak till kvarliggande startbild; hårdvarutest återstår. Klockraden använder samma typsnittsstorlek som namnet: Roboto Black 32 vid ett fartyg och 24 vid två. Noteringen om extra fartyg flyttas till övre högra delen för att ge den större tidsraden eget utrymme.
-
-## AIS-presentation i 0.3.4
-
-Djupgåendet visas inte. Fart och kurs kombineras utan rubriker, exempelvis `11.6 knop - 097°`. Saknas en uppgift visas bara den andra.
-
-Destinationshamnen saknar prefixet Till och visas även när den är Norrköping: `SENRK - Norrköping, Sweden` eller `DEKEL - Kiel, Germany`. Ett lokalt register innehåller 17 520 hamnposter från UNECE UN/LOCODE 2024-2, via datasets/un-locode, ODC PDDL 1.0. Registerkällan och CSV-underlaget finns i data. Koder matchas utan hänsyn till stora/små bokstäver och mellanslag. Fritext och okända koder behålls utan gissat hamnnamn. Flera hamnkoder i ett fritextfält tolkas inte som en säker destination. Hamntexten får högst två rader; en alltför lång andra rad avslutas med ellips.
-
-ETA visas när både datum/tid och statiska uppgiftens UTC-mottagningstid är giltiga: `ETA: 16 oktober 14:30`, utan årtal, i svensk lokal tid. AIS saknar årtal. Internt väljs den giltiga kalenderdag i mottagningsåret eller närmast angränsande år som ligger närmast mottagningstiden. Detta är en tolkning, inte ett årtal som API:t uppgett. En passerad men giltig ETA kan visas; den är fartygets rapporterade uppgift, inte en garanti för aktuell ankomst. Saknad eller ogiltig ETA utelämnas. Ingen avgångshamn gissas.
-
-Från 0.3.5 kopieras endast main.cpp och den nya gloucester_clock.h. Behåll dina befintliga klockbilder och hemlighetsfiler. För återställning innehåller paketet samtliga tio src-filer. Behåll den större partitionstabellen från 0.3.2. Ett ändrat fartygsminne rensas genom vanlig omstart efter uppladdning.
-
-Datortester av datum, tidszon, hamnuppslag och layout med riktiga bb_epaper-typsnitt är godkända. Verklig trafik och återgivning på displayen ska kontrolleras efter installation.
-
-## Tid och RC-kalibrering i 0.3.5
-
-NTP begärs vid varje timeruppvaknande innan AIS hämtas. Displayen väcks vid det angivna försprånget, normalt en minut före tidsfrasen, och uppdateras direkt när hämtningen är klar. Därefter går den i djup dvala. Den extra förberedelsemarginalen på 70 sekunder och väntan i lätt dvala efter normal hämtning har tagits bort. Exempel: väckning omkring 14:44, färdig hämtning 14:44:02, bilden visar 14:45.
-
-RC-timerns korrigering räknas om vid första giltiga timeruppvaknandet efter uppstart och sedan när minst kalibreringsintervallet har gått. Standard fyra timmar; konfigureringen tillåter 1–24 timmar. Gamla sparade inställningar som saknar parametern får standardvärdet utan att andra värden förloras. NTP rättar aktuell tid även mellan kalibreringstillfällena.
-
-Före djup dvala sparas UTC-start, förväntad väckning och det faktiskt programmerade timerintervallet. NTP-callbackens UTC-tid minskas med esp_timer-tiden sedan boot för att uppskatta faktisk väckningstid. Nätverksväntan räknas därför inte som RC-drift. esp_timer börjar tidigt i appstarten; bootloaderns korta starttid kan ge en liten systematisk avvikelse som behöver verifieras på hårdvaran.
-
-Ny timerfaktor är programmerat intervall / uppmätt faktisk sovtid. Exempel: en 240-sekunderstimer som tar 245 verkliga sekunder ger faktor 240/245; nästa önskade sovtid multipliceras med denna faktor. Faktorn sparas i RTC-minne mellan dvalaperioder och återställs vid omstart.
-
-Kalibrering kräver lyckad NTP både före föregående dvala och vid aktuell väckning. Mätningar kortare än 30 sekunder eller faktorer utanför 0,8–1,2 avvisas. Vid saknad NTP/ogiltigt prov behålls föregående faktor och förfallen kalibrering provas igen vid följande väckningar. Aktuell tid kan vid NTP-fel fortsätta med intern klocka och varningssymbol.
-
-Funktionen försöker inte vänta ut en för tidig väckning efter hämtningen. En alltför sen väckning som missat hela tidsfrasintervallet använder aktuell tidsfras. Samma tidsfras schemaläggs inte igen efter en tidig väckning. Konfigurationsfönstret efter omstart stänger fortfarande vid sin frysta klockgräns; ändrat kalibreringsintervall förlänger det inte.
-
-Datorprov är godkända för långsam/snabb timer, borttagen nätverksväntan, 1-/4-timmarsintervall, ogiltiga mätningar, återförsök och formulärsparande. Fullständigt ESP32-bygge samt väckningsprecision och energibesparing på displayen återstår. USB-loggen skriver väckningsfel, ny faktor vid kalibrering och nästa timerintervall. Inga nycklar eller lösenord loggas.
-
-## Synkronisering från VS Code, 16 oktober 2026
-
-GitHub har kompletterats med filerna som saknades från användarens backup261016.zip: aktuella komprimerade klockbilder och ritkod, offentliga CA-certifikat samt PlatformIOs standard-README-filer. Programkoden, platformio.ini och partitionstabellen var byte för byte identiska med 0.3.5. Ingen ny programversion skapas. Hemliga nycklar/lösenord ingår inte och ligger fortsatt lokalt. Klockbildernas 24 RLE-dataströmmar har kontrollerats mot 800×200 respektive 800×280 pixlar. Original-PNG ingick inte i säkerhetskopian. Äldre versions-ZIP-filer lämnas oförändrade.
-
-
-## Gloucester i version 0.3.6
-
-Fartygssidans tidsrad använder Gloucester MT Extra Condensed Regular som ett lokalt rastertypsnitt med fyra gråtoner. Samma storlek (148 pixlars em) används för ett/två fartyg och för alla uttryck. Fem över halv tolv är 742 pixlar brett; den bredaste frasen Fem över halv elva är 756 pixlar. Texten centreras horisontellt efter sin synliga bredd, med minst 20 pixlars kantmarginal. Ingen avslutande punkt visas på fartygssidan. Huvudklockans bilder ändras inte.
-
-Klockbandet upptar y=316–453, ovanför den oförkortade källangivelsen längst ner till höger. Informationsdelen har högst fem rader med 40 pixlars baslinjeavstånd. Längd/bredd hålls på samma rad med mindre typsnitt vid behov. Fart/kurs och hamn följer därefter; hamn kan använda två rader. Giltig ETA prioriteras före fartygstyp. Saknade uppgifter lämnar inga tomrader. En för lång ETA får mindre typsnitt för att inte klippas.
-
-Alla 144 tidsuttryck och layouten för ett/två fartyg har datortestats med riktiga bb_epaper-typsnitt och minneskontroll. Tät information med lång hamn, kompletta mått och ETA har kontrollerats mot det reserverade klockbandet. En/två rader källangivelse har också kontrollerats. Fullständigt ESP32-bygge, faktisk läsbarhet och hårdvaruprov återstår i Windows-projektet. Förhandsvisningar finns i previews.
-
-
-## Ändring i 0.3.7
-
-Klocktexten på fartygssidan centreras horisontellt efter den faktiska bredden på synliga textpixlar: x=(800-bredd)/2. Typsnittsstorlek och baslinje behålls. Båda kanterna skiljer högst en pixel när bredden är udda. Alla 144 uttryck har kontrollerats. Huvudklockans färdiga bilder ändras inte. Fullständigt ESP32-bygge och kontroll på displayen återstår.
-
-## Tydligare status i 0.3.8
-
-Symbolerna har kvar sin 24×24-pixlarsyta men har nu egna rasteretiketter. WIFI med överstrukna radiovågor betyder att senaste Wi-Fi-anslutningen misslyckades. AIS med varningstriangel betyder att nätverket fungerade men att fartygsdata inte kunde visas, exempelvis API-, certifikat- eller källangivelsefel. TID med klocka och utropstecken betyder utebliven NTP-synkronisering. När Wi-Fi saknas kan både WIFI och TID visas. AIS visas inte enbart för att klockan saknar betrodd tid och hämtningen därför inte kunde göras. Symbolerna visas som tidigare utanför startens konfigurationspresentation och tas bort när respektive funktion fungerar. Se previews/statussymboler.png (verklig storlek samt förstoring). Pixelgränser är datortestade; kontroll på displayen återstår.
+Datortester ersätter inte prov på enheten. Verklig trafik, nätverksbudget, minnesmarginal, väckningsprecision och energiförbrukning behöver följas under drift. Aktuella funktionskrav och begränsningar står i specifikationen.

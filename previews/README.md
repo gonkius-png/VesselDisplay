@@ -1,5 +1,10 @@
-# Version 0.3.10 – godkända klockexempel
+# Förhandsvisningar
 
-Bilderna clock-fem-over-halv-tolv.png och halv-tva.png är 800×480 pixlar och ritade med firmware-fonten. Endast översta raden har sänkts 10 pixlar, till baslinje 211. Nedersta raden är kvar på 426 och storleken är 242 pixlar.
+Klockbilderna är 800 × 480 pixlar och motsvarar klocklägets 242-pixlars Gloucester-text med baslinjer y=211 och y=426:
 
-startup-example.png är en oförändrad förenklad illustration från 0.3.9, med påhittat lösenord. Hårdvaruprov återstår.
+- [Fem över halv tolv](clock-fem-over-halv-tolv.png)
+- [Halv två](halv-tva.png)
+
+De är exempel på firmware-renderingen, inte bildfiler som laddas in av displayen under drift.
+
+[Statussymboler](statussymboler.png) visar WIFI, AIS och TID i verklig storlek och förstoring. Symbolernas betydelse beskrivs i [specifikationen](../SPECIFIKATION.md).

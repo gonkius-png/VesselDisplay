@@ -1,294 +1,173 @@
 # Specifikation för VesselDisplay
 
-Status: Uppdaterat utkast 19 oktober 2026, baserat på användarens beslut och genomförda prototyptester. Den nya Pelyr-versionens fullständiga funktion och återstående hårdvarukrav behöver verifieras.
+Datum: 20 oktober 2026. Programversion: **0.3.10**.
 
-## 1. Syfte och målgrupp
+## 1. Syfte och omfattning
 
-VesselDisplay ska visa tiden och information om fartyg på en batteridriven, fristående TRMNL (OG) i Kvarsebo. Displayen placeras vid ett fönster mot Bråviken. Informationen ska kunna läsas på avstånd utan att användaren behöver interagera med displayen.
+VesselDisplay visar tiden och information om fartyg i närheten av Kvarsebo vid Bråviken. Enheten är en TRMNL OG med 800 × 480 pixlars e-pappersdisplay, placerad liggande. Informationen ska vara lätt att läsa utan interaktion. Läsbarhetsmålet är fyra meter för klockan och tre meter för fartygsinformationen.
 
-## 2. Omfattning
+Displayen hämtar data, väljer fartyg och ritar innehållet själv. Ingen separat dator, lokal server eller anslutning till TRMNL:s molntjänst behövs under drift. Internet via 2,4 GHz Wi-Fi krävs för NTP och Pelyr. Enheten används med USB-ström; batteridrift stöds av hårdvaran men batteritiden är inte uppmätt.
 
-All programvara ska köras på displayens inbyggda processor. Displayen ska själv hämta data och skapa innehållet. Ingen separat dator, lokal server eller anslutning till TRMNL:s molntjänst ska behövas.
+Det finns två normala visningslägen: klockläge och fartygsläge. Efter omstart finns ett tillfälligt skyddat konfigurationsnätverk. Programvaran installeras via USB; trådlös firmwareuppdatering ingår inte.
 
-Lösningen har två visningslägen: klockläge och fartygsläge. Den ska även ha lokal konfigurering om hårdvaran medger det. Programvaran uppdateras via USB, med sparade inställningar bevarade. Trådlös programvaruuppdatering ingår inte.
+## 2. Fartygsbevakning
 
-## 3. Visningslägen och fartygsbevakning
+### Område och urval
 
-### 3.1 Val av läge
+Standardpositionen är **58.638306, 16.630469** och bevakningsradien **4 km**. Radien är en cirkel, beräknad lokalt från fartygens positioner. Det rektangulära hämtningsområdet är större än cirkeln för att kunna fånga rapporterat utträde. Ingen ytterligare avgränsning efter synlighet eller fartygstyp görs. AIS-identifierare som hör till sjömärken, flygplan eller nödsändare filtreras bort.
 
-Klockläget är standard när inget fartyg är aktuellt för visning. Fartygsläget används när minst ett fartyg med tillgängliga AIS-data finns inom den konfigurerade radien och inte har passerat tidsgränsen för visning.
+Ett fartyg med AIS-navigationsstatus **ankrat, kod 1**, visas eller räknas aldrig. Fart 0 knop innebär inte i sig att fartyget är ankrat. Okänd navigationsstatus utesluter inte ett fartyg.
 
-Fartyg vars namn är ”SVEA” ska normalt aldrig visas eller räknas bland ytterligare fartyg. Undantag: i den första, direkta presentationen efter uppstart med strömbrytaren eller annan omstart tillåts SVEA för felsökning. Övriga regler, inklusive radie, prioritering av de två närmaste och förbudet mot ankrade fartyg, gäller fortfarande. Undantaget upphör före nästa schemalagda uppdatering och aktiveras aldrig av normalt timeruppvaknande ur dvala. Hela namnet matchas utan hänsyn till stora/små bokstäver och omgivande mellanslag; ”SVEABORG” omfattas inte av undantaget.
+Namnet **SVEA** filtreras normalt bort. Undantaget är den första presentationen efter omstart, då SVEA får visas för felsökning om övriga urvalsvillkor uppfylls. Undantaget gäller aldrig ett ankrat fartyg och upphör före nästa schemalagda presentation. Namnet matchas i sin helhet utan hänsyn till stora/små bokstäver och omgivande mellanslag. SVEABORG omfattas alltså inte av namnfiltreringen.
 
-Alla övriga AIS-fartyg inom radien omfattas, oavsett fartygstyp eller synlighet från fönstret, med undantag för fartyg vars senaste kända AIS-navigationsstatus är ”ankrat” (kod 1). Dessa ska aldrig visas och ska inte räknas bland ytterligare fartyg. Noll knop innebär inte i sig att ett fartyg är ankrat. Okänd navigationsstatus utesluter inte ett fartyg. När en ny status inte längre anger ankrat kan fartyget visas igen, om övriga villkor är uppfyllda. Vistelsetiden nollställs inte av statusbytet.
+### Antal och vistelsetid
 
-Ingen ytterligare geografisk avgränsning till Bråviken ska göras. Standardradien ändras till 4 km från positionen 58.638306, 16.630469, angiven av användaren. Radien avser en cirkel. Datakällans hämtningsrektangel får vara större för att fånga positioner efter utträde; den bestämmer inte vilka fartyg som visas. Det tidigare konfigurationsintervallet 5–10 km tas bort. Konfigurationssidan i version 0.3.0 tillåter 0,1–20 km; stora områden måste kontrolleras mot prototypens minnes- och svarsgränser.
+När inget fartyg är aktuellt visas klockläget. Ett fartyg får hela skärmbredden. Vid två eller fler visas de två närmaste, närmast till vänster och näst närmast till höger. Ytterligare fartyg anges med en liten notering uppe till höger, exempelvis ”3 ytterligare fartyg”. Filtrerade och tidsutgångna fartyg räknas inte.
 
-### 3.2 Flera fartyg
+Ett fartyg visas under högst den inställda sammanhängande vistelsetiden, normalt **60 minuter**. Tiden räknas från när displayen först upptäcker fartyget i området. En rapporterad position utanför cirkeln tar bort fartyget; vid återkomst börjar en ny vistelse. Frånvaro i ett API-svar tolkas inte ensam som ett geografiskt utträde. En gammal position utesluter inte i sig ett fartyg.
 
-Högst två fartyg visas med detaljer samtidigt. De två närmaste bland de fartyg som är aktuella för visning prioriteras. Det närmaste visas till vänster och det näst närmaste till höger. Detta gäller även när fler än två fartyg finns. Om fler återstår visas en liten notering längst ner med antalet utöver de två som visas, exempelvis ”3 ytterligare fartyg”. Fartyg som dolts på grund av tidsgränsen räknas inte med i noteringen.
+Positioner, uppgifter och upptäcktstider behålls i RTC-minne mellan dvalaperioder, men återställs vid omstart. Vistelsetiden räknas med förfluten tid, utan visningsförsprång; korrigering av kalenderklockan ska inte förlänga eller förkorta vistelsen. Ändrad position eller radie nollställer fartygsminnet.
 
-### 3.3 Vistelsetid och sparat tillstånd
+## 3. Presentation
 
-Ett fartyg ska sluta visas när dess sammanhängande vistelse i området överstiger en konfigurerbar tidsgräns, som är en timme som standard. Om inga andra fartyg återstår visas klockläget.
+### Klockläge
 
-Om fartyget lämnar området och senare återkommer ska det visas igen, med vistelsetiden räknad från den nya ankomsten. Tiden räknas från när displayen först upptäcker fartyget i området.
+Klockan visar svensk text i 12-timmarsformat på vit bakgrund, med inledande versal och **utan avslutande punkt**. Typsnittet är **Gloucester MT Extra Condensed Regular**, rasteriserat med kerning och fyra gråtoner: 0, 85, 170 och 255. Den fasta textstorleken är **242 pixlar**, oavsett uttryck.
 
-Vistelsetiden räknas med faktisk förfluten tid, utan klockvisningens försprång. När NTP saknas används den interna klockan. En NTP-justering av kalenderklockan ska inte ändra redan uppmätt vistelsetid.
+Texten står på två rader. Två ord bryts efter första ordet. Tre eller fyra ord bryts efter andra ordet. Varje rad centreras efter sin synliga pixelbredd. Baslinjerna är **y=211** och **y=426**. Texten har minst **15 pixlars marginal** runt om; kortare rader får större sidomarginaler. Radpositioner och storlek ändras inte mellan uttrycken.
 
-Senaste positioner och upptäcktstidpunkter ska behållas mellan uppvaknanden ur dvala men behöver inte överleva omstart. Ett fartyg ska inte döljas enbart för att AIS-positionen är gammal. Senast kända position används tills en ny position visar att det lämnat området eller visningstidsgränsen passerats. Vid misslyckad AIS-hämtning gäller felbeteendet i avsnitt 7.
-
-## 4. Information och presentation
-
-### 4.1 Gemensamt
-
-Displayen används liggande. Fartygsläget använder svart text på vit bakgrund. Klocklägets rastertypsnitt använder fyra gråtoner: svart, mörkgrått, ljusgrått och vitt. All text och bildtext ska vara stor och lättläst. Läsbarhet prioriteras framför att visa alla uppgifter.
-
-Målet är att klockan ska kunna läsas på fyra meters avstånd och fartygsinformationen på tre meters avstånd. Detta ska utvärderas på den faktiska displayen, både med ett och två fartyg.
-
-### 4.2 Klockläge
-
-Tiden visas som svensk text i 12-timmarsformat, utan datum eller avslutande punkt. Från 0.3.9 ersätter rasteriserade bokstäver de 24 tidigare klockbilderna.
-
-- Gloucester MT Extra Condensed Regular, samma typsnitt och tidsuttryck som på fartygssidan. Fast storlek 242 pixlar för alla uttryck, med typsnittets kerning och fyra gråtoner (0, 85, 170, 255).
-- Alltid två horisontellt centrerade rader. Två ord: radbrytning efter första ordet. Tre eller fyra ord: radbrytning efter andra ordet. Exempel: ”Fem över” / ”halv tolv”.
-- Fasta baslinjer y=211 och y=426 på 800×480 pixlar. Minst 15 pixlars marginal till textens synliga pixlar runt om, utan individuell skalning eller anpassning av radavstånd mellan uttrycken. För kortare rader är sidomarginalen större eftersom de centreras.
-- Minuterna 00–20 använder aktuell timme; minuterna 25–55 nästa timme. Timmen visas i 12-timmarsform. Inledande versal, ingen slutpunkt.
-- Det stora rastertypsnittet och dess kerningtabell ligger lokalt i src/clock_face.h; original-TTF publiceras inte. Ingen extern tjänst krävs för att rita texten. Sparade inställningar bevaras vid USB-uppdatering.
-- Felindikatorer och startens tillfälliga konfigurationsband får överlagras separat. Marginalkravet avser klocktexten i vanlig visning. Fartygssidans mindre Gloucester-text behålls.
-
-| Tidpunkt | Text |
+| Tid | Text, med radbrytning markerad med / |
 | --- | --- |
-| 01:00 eller 13:00 | Klockan är ett |
-| 06:35 eller 18:35 | Fem över halv sju |
-| 08:25 eller 20:25 | Fem i halv nio |
-| 03:15 eller 15:15 | Kvart över tre |
-| 12:05 eller 00:05 | Fem över tolv |
-| 12:15 eller 00:15 | Kvart över tolv |
+| 13:00 | Klockan är / ett |
+| 13:05 | Fem över / ett |
+| 13:15 | Kvart över / ett |
+| 13:25 | Fem i / halv två |
+| 13:30 | Halv / två |
+| 11:35 | Fem över / halv tolv |
+| 13:45 | Kvart i / två |
 
-Tidpunkten som visas bestäms av uppdateringsschemat och försprånget i avsnitt 5.
+Minuterna 00–20 använder aktuell timme; 25–55 använder nästa timme. De tolv femminutersuttrycken kombineras med tolv timord till 144 uttryck. Rastertypsnitt och kerningtabell finns lokalt i `src/clock_face.h`. Ingen bildhämtning eller original-TTF behövs under drift. Felindikatorer och startens konfigurationsband är separata överlägg.
 
-### 4.3 Fartygsläge
+### Fartygsläge
 
-Ingen karta visas. Ett ensamt fartyg använder hela bredden med större text. Två fartyg visas sida vid sida i två kolumner.
+Svart text på vit bakgrund. Namnet är större än informationsraderna; ett ensamt fartyg har större namn än i tvåkolumnsläget. Saknat namn ersätts med ”MMSI” och identifieringsnumret. Långa namn avslutas med ellips. Svenska bokstäver ska visas korrekt.
 
-Följande uppgifter önskas när de finns tillgängliga och får plats:
+Informationsdelen har högst fem rader, med baslinjerna 136, 176, 216, 256 och 296. Uppgifter visas i följande ordning när de finns och ryms:
 
-| Uppgift | Betydelse och format | Prioriterad vid utrymmesbrist |
-| --- | --- | --- |
-| Namn | Fartygets namn | Ja |
-| Storlek | Längd i meter och dödvikt, DWT, i ton | Ja |
-| Fart och kurs | Fart i knop och kurs i grader, exempelvis 085° | Ja |
-| Avgångshamn | Hamnen fartyget senast lämnade | Ja |
-| Destinationshamn | Hamnen fartyget är på väg till | Ja |
-| Registreringsland | Flaggstat | Nej |
-| Fartygstyp | Exempelvis tankfartyg eller bulkfartyg | Nej |
-| Last | Faktisk last om tillgänglig | Nej |
-| Avgångstid och datum | När fartyget lämnade avgångshamnen | Nej |
-| Beräknad ankomsttid och datum | För destinationshamnen | Nej |
+1. Längd och bredd i meter på samma rad, med mindre text vid behov.
+2. Fart och kurs på samma rad utan rubriker, exempelvis **11.6 knop - 097°**. Om bara den ena finns visas den ensam. Noll knop är giltigt.
+3. Destinationshamn utan ”Till:”. En känd UN/LOCODE kompletteras med hamnnamn och engelskt landnamn, exempelvis **SENRK - Norrköping, Sweden** eller **DEKEL - Kiel, Germany**. Norrköping visas som alla andra hamnar. Okänd kod och fritext behålls utan gissningar. Hamnen får högst två rader; för lång andra rad avslutas med ellips.
+4. Giltig ETA, exempelvis **ETA: 16 oktober 14:30**, utan årtal och i svensk lokal tid.
+5. Fartygstyp på svenska när plats återstår. ETA prioriteras före fartygstyp.
 
-Saknade, ogiltiga eller otillgängliga uppgifter utelämnas helt, inklusive rubrik och reserverat radutrymme. Ingen informationsrad ska visa ”Okänd”. Om namnet saknas används ”MMSI” följt av fartygets identifieringsnummer som rubrik. Återstående informationsrader placeras efter varandra med tydligt radavstånd. Fartygsnamnet är större än informationstexten; informationstext och typsnitt måste stödja å, ä och ö utan överlappande rader. Ett fartyg använder större namntext än tvåkolumnsläget. Sekundära uppgifter som inte får plats utelämnas; inga växlande informationssidor används.
+Saknade eller ogiltiga uppgifter utelämnas med rubrik och radutrymme. Ingen rad visar ”Okänd”. Djupgående, avstånd till displayen, DWT, faktisk last, avgångshamn och avgångstid visas inte. Inga växlande informationssidor eller kartor används.
 
-Längd och bredd får visas i meter när de finns. Djupgående ska inte visas. Fartygstyp översätts till svenska när den kan identifieras. Noll knop är en giltig uppgift. DWT, avgångshamn och faktisk last ska inte gissas eller ersättas med andra mått. ETA visas utan årtal, i svensk lokal tid, när AIS-datumet och mottagningstiden kan tolkas. Den är rapporterad, inte garanterad aktuell.
+AIS-ETA saknar årtal. Programmet väljer internt det giltiga datum i mottagningsåret eller dess grannår som ligger närmast den statiska uppgiftens UTC-mottagningstid. Ogiltig ETA eller mottagningstid utelämnas. En passerad giltig ETA kan visas; den är rapporterad information och ingen garanti om aktuell ankomst.
 
-Rubriker och beskrivande text ska vara svenska. Fartygsnamn och hamnnamn behålls som i datakällan. Namn som inte får plats på en rad kapas i slutet och avslutas med ”…”, utan radbrytning eller minskad textstorlek.
+### Klockrad och källangivelse på fartygssidan
 
-Avgångs- och ankomsttider visas i svensk lokal tid med datum och numerisk tid i 24-timmarsformat, exempelvis ”12 oktober 14:30”. Avståndet till displayen ska inte visas.
+Klocktexten visas på en rad över hela skärmbredden, centrerad efter synlig textbredd, med samma tidsuttryck och försprång som klockläget. Gloucester används med fast **148 pixlars** storlek, kerning, fyra gråtoner och ingen slutpunkt. Baslinjen är **y=430**, textbandet y=316–453 och den tillgängliga bredden 760 pixlar. Typsnittet ligger i `src/gloucester_clock.h`.
 
-Tiden visas i svensk klartext på en rad längst ner, med samma försprång som i klockläget. Tidsraden använder Gloucester MT Extra Condensed Regular, rasteriserat vid 148 pixlars em i fyra gråtoner. Storleken är densamma för alla tidsuttryck och för ett/två fartyg. Tillgänglig bredd är 760 pixlar. Texten centreras horisontellt med minst 20 pixlars kantmarginal. Ingen punkt avslutar fartygssidans klocktext. Noteringen om ytterligare fartyg ska inte krocka med tidsraden.
+Källangivelsen placeras allra längst ner till höger, utan marginal mot högerkant eller nederkant. Texten ritas med Roboto Black 10 och skalas till halva bredden och höjden med fyra gråtoner. Alla nödvändiga källangivelser ska finnas med, utan bortklippt text. Om källangivelsen saknas eller inte kan visas används klockläge med datafelindikering.
 
-Klockraden och källangivelsen har egna utrymmen längst ner. Källangivelsen hämtas från datakällans aktuella källregister och visas för alla källor som ingår i de visade uppgifterna. Textens bredd och höjd ska vara hälften av version 0.2.0 (Roboto Black 10 skalat 1:2 med fyra gråtoner). Texten högerställs allra längst ner till höger, utan marginal mot högerkant eller nederkant. Den får brytas på flera rader men inte kapas så att attribution saknas. Den källangivelse som erhölls i användarens Pelyr-test var ”AIS data from Pelyr (pelyr.com), Pelyr Data Licence 1.2”.
+## 4. Uppdatering och tid
 
-## 5. Uppdateringsschema
+### Schema
 
-Utanför nattiderna är intervallet fast fem minuter och kan inte ändras. Nattens start- och sluttid samt nattintervallet är konfigurerbara. Standard är 22:00–07:00 svensk lokal tid med 15 minuters intervall. Nattintervallet gäller båda visningslägena och får inte vara kortare än fem minuter.
+Dagintervallet är fast **fem minuter**. Nattens standardtid är **22:00–07:00**, med **15 minuters** intervall i båda visningslägena. Nattgränserna och nattintervallet är justerbara.
 
-Skärmen ska uppdateras före den schemalagda tidpunkt vars tid visas. Försprånget är konfigurerbart och är en minut som standard. Exempel:
+Försprånget är normalt **60 sekunder**. Enheten vaknar vid försprånget, hämtar NTP och AIS, uppdaterar displayen så snart hämtningen är klar och går därefter i djup dvala. Den väntar inte vaken på exakt visningstid. Exempel: väckning omkring 12:04 och färdig hämtning några sekunder senare ger texten ”Fem över tolv”. Faktisk bildtid varierar med väckningsfel och nätverkslatens.
 
-- Dag: uppdateringen 12:04 visar redan ”Fem över tolv.”
-- Natt: med 15 minuters intervall visar uppdateringen 00:14 redan ”Kvart över tolv.”
+Försprånget ändrar inte NTP-tiden, vistelsetider eller ETA. Samma tidsfras ska inte schemaläggas igen efter en tidig uppdatering. Vid en kraftigt försenad väckning används aktuell tidsfras. Den extra startbilden och första schemauppdateringen kan ligga tätare än det ordinarie intervallet. Fartyg upptäcks vid nästa hämtning; nattintervallet kan därför fördröja upptäckt.
 
-Samma försprång används i fartygslägets tidsrad. Det påverkar inte faktisk NTP-tid, fartygens vistelsetid eller deras avgångs- och ankomsttider.
+### NTP och RC-kalibrering
 
-Displayen ska vakna vid det inställda försprånget, normalt en minut före tidsfrasen. Den hämtar NTP och AIS och uppdaterar skärmen direkt när allt är klart, varefter djup dvala börjar. Ingen ytterligare 70-sekundersmarginal eller väntan till exakt bildtid används. Normal schemakadens är fem minuter eller nattintervallet, men faktisk tid mellan bilder kan variera med väckningsfel och nätverkslatens. Den tidigare absoluta femminutersspärren ersätts av detta direkta uppdateringsbeteende.
+NTP begärs vid varje väckning. Standardservern är `pool.ntp.org`. Svensk lokal tid används med automatisk sommar- och vintertid, enligt tidszonsregeln `CET-1CEST,M3.5.0,M10.5.0/3`.
 
-Upptäckt av fartyg får dröja till nästa uppdatering, normalt upp till fem minuter och under natten upp till det konfigurerade nattintervallet.
+RC-timerns korrektion beräknas vid det första giltiga timeruppvaknandet och sedan normalt var **fjärde timme**. Kalibreringsintervallet är justerbart. Före dvala sparas UTC-start, förväntad väckning och programmerat timerintervall. Faktisk väckning uppskattas från NTP-svarets UTC-tid minus `esp_timer`-tiden sedan appstart, så att nätverksväntan inte räknas som klockdrift.
 
-## 6. Tidbas, dvala och batteri
+Timerfaktorn är programmerad sovtid dividerad med uppmätt faktisk sovtid. Nästa önskade sovtid multipliceras med faktorn. Kalibreringen kräver lyckad NTP före och efter dvalan, minst 30 sekunders mätning och en faktor inom 0,8–1,2. Vid ogiltigt prov behålls faktorn och ett förfallet kalibreringsförsök görs om vid nästa väckning. RTC-minnet behåller faktorn genom dvala; omstart återställer den. Målet är ±10 sekunders väckningsprecision efter kalibrering; detta behöver mätas på hårdvaran.
 
-### 6.1 Tid och kalibrering
+## 5. Datakällor och felhantering
 
-Displayen ska normalt vara i dvala och väckas med den inbyggda RC-klockan. Vid varje uppvaknande ska aktuell tid kontrolleras via NTP. Standardserver är `pool.ntp.org` och servern ska vara konfigurerbar.
+### Pelyr och hamnregister
 
-NTP kontrolleras vid varje timeruppvaknande och rättar aktuell tid. RC-timerns korrigering räknas om vid första giltiga timeruppvaknandet efter uppstart och därefter normalt var fjärde timme. Intervallet är justerbart 1–24 timmar på konfigurationssidan. Kalibreringen jämför förväntad väckning med väckningstid uppskattad från NTP-svaret minus förfluten esp_timer-tid sedan boot. Timerfaktorn beräknas som programmerad tid dividerat med verklig uppmätt sovtid och multipliceras med nästa önskade intervall. Acceptabel väckningsprecision efter kalibrering är ±10 sekunder från den planerade uppvakningstidpunkten.
+Pelyr OPEN-AIS HTTPS API är fartygskällan. `GET /v1/vessels?bbox=...` ger en ögonblicksbild med mottagna positioner och lagrade statiska uppgifter. Någon kontinuerlig AIS-ström eller automatisk reservleverantör används inte.
 
-Kalibreringen ska behållas mellan dvalaperioder men behöver inte sparas beständigt över omstart eller urladdat batteri.
+API-nyckeln skickas som Bearer-token. HTTPS-certifikatet verifieras med den lokala CA-filen och tillförlitlig tid. Källidentifierare kopplas till `GET /v1/sources`. Källregistret behålls genom dvala och uppdateras vid behov av nya identifierare eller när den dagliga kontrollen är förfallen. Nödvändig attribution visas för både positions- och statiska uppgifter. Aktuella licenser ska följas, exempelvis ”AIS data from Pelyr (pelyr.com), Pelyr Data Licence 1.2”.
 
-Alla svenska tider följer `Europe/Stockholm` med automatisk växling mellan sommar- och vintertid.
+Hamnregistret innehåller 17 520 hamnposter från UNECE UN/LOCODE 2024-2 via datasets/un-locode, under ODC PDDL 1.0. Källa, licens och CSV-underlag finns i `data/`; firmwaretabellen finns i `src/port_names.h`. Uppgifter som tjänsten inte levererar ska inte härledas utan stöd.
 
-### 6.2 Energiförbrukning
+### Status och reservbeteende
 
-Strömförbrukningen ska hållas så låg som möjligt. Målet är så lång batteritid som möjligt; en månads drift på en laddning är acceptabelt. Batteritiden måste verifieras på faktisk hårdvara.
-
-Den sammanlagda tidsgränsen för anslutning och datahämtning vid ett uppvaknande ska vara konfigurerbar med 60 sekunder som standard. När gränsen nås avbryts försöket, relevanta reservbeteenden tillämpas och displayen återgår till dvala efter eventuell skärmuppdatering.
-
-## 7. Fel och statusindikering
-
-| Situation | Beteende |
+| Situation | Presentation och återförsök |
 | --- | --- |
-| Internetanslutning eller AIS-hämtning misslyckas | Visa klockläget med en liten anslutningsfelsymbol. Försök igen vid varje schemalagd uppdatering. |
-| NTP misslyckas men tidigare tid finns | Fortsätt med RC-klockans uppskattade tid och senaste korrigeringen. Visa en liten symbol i ett hörn för utebliven tidssynkronisering. |
-| NTP misslyckas efter omstart och tillförlitlig tid saknas | Visa en text som förklarar att displayen inte vet vad klockan är, i stället för ett klockslag. Använd femminutersintervallet tills lokal tid är känd. |
-| AIS fungerar men tillförlitlig tid saknas | Visa fartygsinformation; ersätt tidsraden med text om okänd tid. Vistelsetiden räknas med den interna klockan. |
-| Batterinivån är under 10 procent | Visa en liten batterivarningssymbol. |
+| Wi-Fi-anslutningen misslyckas | Klockläge om tid finns. WIFI med överstrukna vågor i vänster hörn. Nytt försök vid nästa uppdatering. |
+| Wi-Fi och betrodd tid finns men fartygsdata eller källangivelse inte kan visas | Klockläge med AIS och varningstriangel i vänster hörn. Nytt försök vid nästa uppdatering. |
+| NTP misslyckas men betrodd tid finns kvar | Intern uppskattad tid och senaste timerkorrektion används. TID med klockvarning i höger hörn. |
+| Tillförlitlig tid saknas efter omstart | Text om att displayen inte vet klockslaget. Nya försök med femminutersreserv. HTTPS-hämtning av fartyg kräver betrodd tid. |
 
-Batterivarningen och NTP-symbolen ska kunna visas i båda visningslägena. Alla statusindikatorer ritas helt innanför skärmkanterna, med marginal till ram och innehåll. Nätverks-/datafel markeras med en liten överkryssad anslutningssymbol; utebliven NTP-synkronisering markeras med en liten klockvarning. De tidigare avklippta texterna ”AIS!” och ”NTP?” används inte. Felindikatorer tas bort när respektive funktion fungerar igen. Efter återställd AIS-hämtning väljs läge utifrån aktuella fartyg.
+Symbolerna upptar 24 × 24 pixlar, ligger inom skärmytan och visas utanför startens konfigurationspresentation. WIFI och TID kan visas samtidigt. AIS markeras inte enbart för att NTP saknas och datahämtningen därför inte kunde börja. Indikatorer försvinner när respektive funktion fungerar igen.
 
-## 8. Datakällor
+Den konfigurerade hämtningstiden omfattar Wi-Fi, NTP och datahämtning; standard är 60 sekunder. Blockerande nätverksanrop kan överskrida budgeten och måste kontrolleras på hårdvaran. Minnesgränserna är 32 fartyg, åtta källidentifierare och 32 kB per HTTP-svar. Trunkering, full fartygstabell och saknad attribution hanteras som datafel.
 
-Pelyr OPEN-AIS HTTPS API används som primär datakälla. Displayen hämtar en sammanställd ögonblicksbild med senaste mottagna positioner och lagrade statiska fartygsuppgifter, i stället för att lyssna på en AIS-ström under varje uppvaknande. AISStream användes i tidigare prototyper och ingår inte som automatisk reservkälla i nästa version.
+## 6. Lokal konfigurering
 
-Områdesanropet `GET /v1/vessels?bbox=...` används och cirkelradie samt navigationsstatus kontrolleras lokalt. Användarens API-nyckel har HTTPS-åtkomst och anges lokalt; den ska inte publiceras på GitHub. HTTPS-serverns certifikat verifieras med en betrodd CA och tillförlitlig tid.
+Efter omstart visas en startbild, tid och data hämtas och första presentationen görs med SVEA tillåten enligt urvalsreglerna. Därefter öppnas ett tillfälligt Wi-Fi-nätverk, **SoftAP**, med en lokal webbsida. Nätverket ska kunna öppnas även när SVEA saknas eller internet inte fungerar. Vanligt timeruppvaknande öppnar inte konfigureringen.
 
-Fartygsnamn, längd, bredd, fart, kurs, fartygstyp, destination och djupgående används när de finns. Uppgifter som saknas utelämnas enligt avsnitt 4. Statiska uppgifter kan fortfarande saknas innan tjänsten har mottagit dem. DWT, faktisk last, avgångshamn och avgångstid kräver eventuella kompletterande källor; tillgängligheten är inte garanterad. Endast kostnadsfria tjänster får användas.
+Standardnamnet är **VesselDisplay**, adressen **http://192.168.4.1/**. Nätverket är lösenordsskyddat. Första lösenordet anges lokalt i `include/config_password.h`; ett sparat lösenord får företräde. Lösenordet ska bestå av 8–63 utskrivbara ASCII-tecken och får inte vara mallens platshållare. Saknat eller ogiltigt lösenord ger ingen oskyddad reservanslutning.
 
-Källornas `license`-identifierare kopplas till `GET /v1/sources`. Källregistret får mellanlagras lokalt mellan dvalaperioder och uppdateras minst dagligen samt när en ny identifierare behöver slås upp. Fartygsdata som kräver attribution ska inte visas utan tillhörande källangivelse. Tjänstens användningsvillkor och aktuella källlicenser ska följas.
+Startpresentationen visar nätverksnamn, webbadress och konfigurationsnätverkets aktuella lösenord i klartext. Långa lösenord radbryts utan att tecken tappas. Hemnätverkets lösenord och API-nyckeln visas aldrig. Uppgifterna försvinner vid nästa ordinarie bild. Namnet på fartyget får extra utrymme under nätverksbandet enbart i startpresentationen.
 
-Användaren har verifierat API-täckning i området: SVEA återfanns 2,34 km från displayen med nio informationsfält och status 0. Datoranropet tog 0,25 sekunder. Detta är ett dataprov, inte en garanti för täckning, displayens hämtningstid eller batteritid. Tjänsten är för närvarande kostnadsfri; detta kan ändras.
-
-## 9. Lokal konfigurering
-
-Vid varje uppstart med strömbrytaren eller annan omstart hämtas tid och data, och en första presentation visas direkt med SVEA tillåten enligt 3.1. Därefter skapas ett tillfälligt eget Wi-Fi-nätverk (SoftAP) med en lokal konfigurationssida. Detta ska ske även om SVEA saknas eller internetanslutningen misslyckas. Timeruppvaknanden ur dvala ska inte aktivera nätverket.
-
-Nätverket ska vara lösenordsskyddat. Första lösenordet anges lokalt i include/config_password.h och får aldrig publiceras. 8–63 utskrivbara ASCII-tecken krävs. Ingen oskyddad reservanslutning får öppnas vid saknat eller ogiltigt lösenord. Standardnamnet är VesselDisplay och sidan nås på http://192.168.4.1/. Nätverksnamn, det aktuella konfigurationslösenordet i klartext och webbadressen ska visas högst upp i startpresentationen och försvinna vid nästa bild. Långa lösenord radbryts utan att något tecken utelämnas. Hemnätverkets lösenord och API-nyckeln visas inte.
-
-Alla justerbara användarparametrar ska finnas på sidan:
-
-| Inställning | Standard eller begränsning |
+| Inställning | Standard och tillåtna värden |
 | --- | --- |
-| Wi-Fi-anslutning | Tidigare TRMNL-nätverk används tills eget nätverk anges; lösenord eller uttryckligt öppet nätverk |
-| Pelyr API-nyckel | Användarens befintliga nyckel tills en ny sparas |
-| Geografisk position | 58.638306, 16.630469; latitud −85 till 85, longitud −180 till 180 |
-| Bevakningsradie | 4 km; sidan tillåter 0,1–20 km |
-| Visningstidsgräns för fartyg | 60 minuter; sidan tillåter 5–1440 minuter |
-| Nattens start och slut | 22:00–07:00; tiderna måste skilja sig |
-| Nattintervall | 15 minuter; 5, 10, 15, 20, 30 eller 60 minuter |
-| Försprång för skärmuppdatering | 60 sekunder; sidan tillåter 0–120 sekunder |
-| NTP-server | pool.ntp.org |
-| RC-kalibreringsintervall | Fyra timmar; 1–24 timmar |
-| Tidsgräns för anslutning och datahämtning | 60 sekunder; sidan tillåter 10–60 sekunder |
-| Konfigurationsnätverkets namn och lösenord | VesselDisplay och lokalt valt lösenord |
+| Hemnätverk | Sparade nätverksuppgifter; tomt nätverksnamn använder tillgängliga TRMNL-uppgifter i NVS. Öppet nätverk kräver uttryckligt val. |
+| Pelyr API-nyckel | Lokal nyckel tills en ny sparas. |
+| Position | 58.638306, 16.630469. Latitud −85 till 85, longitud −180 till 180. |
+| Radie | 4 km; 0,1–20 km. |
+| Visningstidsgräns | 60 minuter; 5–1440 minuter. |
+| Nattens start/slut | 22:00–07:00; tiderna ska skilja sig. |
+| Nattintervall | 15 minuter; 5, 10, 15, 20, 30 eller 60 minuter. |
+| Försprång | 60 sekunder; 0–120 sekunder. |
+| NTP-server | pool.ntp.org. |
+| RC-kalibreringsintervall | 4 timmar; 1–24 timmar. |
+| Hämtningstid | 60 sekunder; 10–60 sekunder. |
+| Konfigurationsnätverk | Namn VesselDisplay, 1–32 byte; lokalt valt giltigt lösenord. |
 
-Dagintervallet är fast fem minuter och tidszonen är svensk tid. Dessa är inte ändringsbara användarparametrar. Klockans rastertypsnitt ändras via lokal generering, ombyggnad och USB-installation.
+Dagintervallet och tidszonen är fasta. Alla användarparametrar valideras före sparande. Inställningarna lagras tillsammans i NVS-namnrymden `vesseldisplay` och överlever omstart och vanlig USB-installation utan flashradering. Tomma hemlighetsfält behåller värdena; dessa återges inte i webbformuläret. TRMNL:s lagrade nätverksuppgifter ändras inte.
 
-Sidan validerar alla fält före sparande. Inställningarna sparas beständigt tillsammans i separat NVS-namnrymd och överlever omstart, urladdat batteri och vanlig USB-installation utan flashradering. Tidigare TRMNL-inställningar ändras inte. Tomma hemlighetsfält behåller tidigare värden och hemligheter återges aldrig på sidan. Vid ändrad position eller radie nollställs fartygsminnet för det nya området.
+Konfigurationsfönstrets sluttid fryses före öppnandet till nästa schemauppdatering med gällande försprång. Nätverket stängs då även med ansluten klient och oavsett sparande. Sparande förlänger eller förkortar inte fönstret. Utan tillförlitlig tid stängs det efter högst fem minuter. Startbilden ligger kvar under konfigureringen.
 
-Konfigurationsfönstrets sluttid bestäms av nästa schemalagda displayuppdatering inklusive det redan gällande försprånget. Tiden fryses innan sidan öppnas. Nätverket stängs då även om en klient är ansluten och oavsett om inställningar har sparats. Sparandet förlänger inte fönstret och stänger inte nätverket i förtid. Displayens första bild ligger kvar under konfigureringen. Vid saknad tillförlitlig tid stängs nätverket senast efter fem minuter.
+Vid stängning läses inställningarna, nya data hämtas och presentationen uppdateras utan SVEA-undantaget. Därefter används normal dvala. Ändrat namn eller lösenord för konfigurationsnätverket används vid nästa omstart. Schemaändringar förlänger inte det redan öppna fönstret.
 
-Vid stängning läses sparade ändringar, data hämtas och en ny presentation visas utan SVEA-undantag. Därefter återgår enheten till vanlig självständig drift och dvala. Nätverks- och e-pappersarbete innebär att bilden kan visas en kort stund efter själva stängningen. Ändrat namn/lösenord för konfigurationsnätverket börjar användas vid nästa uppstart. Nya schemaändringar används för följande uppdateringar; de påverkar inte det redan öppnade fönstrets sluttid.
+## 7. Hårdvara, bygge och energihantering
 
-En direkt extra startpresentation och dess första schemalagda uppdatering får ligga mindre än fem minuter från varandra. I normal drift gäller från 0.3.5 direkt uppdatering efter hämtning enligt tidsfrasernas schema, utan väntespärr. Aktivering via extra knapp och fabriksåterställning återstår att implementera; de ingår inte i version 0.3.0.
+- MCU: ESP32-C3, RISC-V. PlatformIO-kort `esp32-c3-devkitc-02`, Arduino/C++.
+- Plattform `espressif32@6.12.0`; bibliotek `bb_epaper@2.1.11` och `ArduinoJson@7.4.2`.
+- E-papper: bb_epaper med 800 × 480-profil för fyra gråtoner. Skärmbufferten är 96 000 byte. Båda bitplanen skrivs och full uppdatering görs. Partiell uppdatering används inte.
+- SPI: DC 5, reset 10, busy 4, CS 6, MOSI 8 och SCLK 7, med 8 MHz klocka.
+- Flashlayout: 4 MiB total adressrymd, 2 MiB factory-apppartition med start 0x10000. NVS ligger på 0x9000 med storlek 0x5000. Partitionstabellen finns i `vessel_partitions.csv`.
+- Displayen försätts i sitt viloläge efter uppdatering. Wi-Fi stängs av efter hämtning och ESP32 använder timerstyrd deep sleep mellan normala uppdateringar.
+- USB-ström och batteriladdning sköts av hårdvaran. Firmware mäter inte batterinivå, upptäcker inte USB-matning och styr inte laddningen.
 
-## 10. Acceptanskriterier
+Originalfonten och lokala lösenords-/nyckelfiler publiceras inte. Färdiga rastertypsnitt, källkod, bygginställningar, tester och nödvändiga dataunderlag ska finnas i projektet. Versionspaketet är ett källkodspaket för lokalt bygge, inte en färdig kompilerad binär.
 
-Kriterierna nedan beskriver den fullständiga lösningens verifiering. Delar av klockan, USB-installation, Wi-Fi, NTP, dvala, fyrgråtonsbilder och datakällor har provats under utvecklingen. Alla kriterier är ännu inte verifierade för den kombinerade Pelyr-versionen.
+## 8. Verifiering och kvarvarande begränsningar
 
-| ID | Kontroll | Förväntat resultat |
-| --- | --- | --- |
-| A01 | Kör på TRMNL (OG) utan separat server och utan tillverkarens molntjänst. | Displayen hämtar data och skapar innehåll själv. |
-| A02 | Tillför AIS-positioner innanför och utanför vald radie. | Endast fartyg inom 4 km är aktuella för visning; synlighet och fartygstyp påverkar inte urvalet. Navigationsstatus ankrat filtreras enligt A24. |
-| A03 | Tillför noll, ett, två och fem visningsbara fartyg. | Klockläge vid noll; ett fartyg på hela bredden; två närmaste sida vid sida, närmast till vänster och näst närmast till höger; fem ger noteringen ”3 ytterligare fartyg”. |
-| A04 | Låt ett fartyg passera visningstidsgränsen, lämna området och återkomma. | Fartyget döljs efter gränsen och visas igen med ny vistelsetid vid återkomst. |
-| A05 | Låt AIS-positionen bli gammal utan att hämtningen misslyckas. | Fartyget behålls tills ny position visar utträde eller visningstidsgränsen passerats. |
-| A06 | Kontrollera fartygsuppgifter med komplett respektive saknad data. | Enheter och format följer avsnitt 4; saknade uppgifter och deras rubriker utelämnas, och övriga rader flyttas ihop. Saknat namn ersätts med MMSI. |
-| A07 | Visa långa namn och fler uppgifter än layouten rymmer. | Namn kapas med ”…”; sekundära uppgifter utelämnas utan växlande sidor eller mindre namntext. |
-| A08 | Kontrollera klockuttrycken i avsnitt 4 och standardförsprånget dag och natt. | 12:04 visar ”Fem över tolv.”; 00:14 under nattintervallet visar ”Kvart över tolv.” Samma regel gäller fartygslägets tidsrad. |
-| A09 | Kontrollera uppdateringslogg, även när hämtning blir klar tidigt och vid byte mellan dag och natt. | Skärmen uppdateras aldrig oftare än var femte minut; dagintervallet är fast och nattintervallet följer inställningarna. |
-| A10 | Mät uppvaknanden efter RC-kalibrering och kontrollera varje lyckad NTP-hämtning. | Väckningen ligger inom ±10 sekunder och varje lyckad hämtning uppdaterar kalibreringen. |
-| A11 | Bryt NTP efter lyckad synkronisering och testa även kallstart utan NTP. | RC-reservtid och symbol används i första fallet; text om okänd tid och femminutersintervall i andra. AIS-bevakning fortsätter när den fungerar. |
-| A12 | Justera NTP-tiden medan ett fartyg bevakas. | Vistelsetiden påverkas inte av kalenderklockans justering eller visningens försprång. |
-| A13 | Bryt internet eller AIS-hämtning och återställ anslutningen. | Klockläge med felsymbol; nytt försök varje uppdatering; symbolen försvinner när hämtning fungerar. |
-| A14 | Överskrid tidsgränsen för anslutning och datahämtning. | Försöket avbryts, reservbeteendet används och displayen återgår till dvala. Standardgränsen är 60 sekunder för Wi-Fi, NTP och datahämtning tillsammans. |
-| A15 | Kontrollera sommar- och vintertid samt fartygens tidsformat. | Europe/Stockholm används; fartygstider visas med datum och numeriskt 24-timmarsformat. |
-| A16 | Sänk batterinivån under 10 procent i båda lägena. | Batterivarningssymbol visas. |
-| A17 | Konfigurera, starta om och uppdatera programvaran via USB. | Inställningarna behålls; RC-kalibrering och fartygstillstånd behöver inte överleva omstart. |
-| A18 | Testa omstart och timeruppvaknande, sparande samt passerad schematid med ansluten klient. | Omstart visar extrabild och öppnar skyddad konfigurering. Timeruppvaknande gör inte det. Nätverket stängs vid fryst schematid oavsett klient/sparande; utan NTP gäller högst fem minuter. Sparade ändringar finns kvar. |
-| A19 | Läs displayen på fyra respektive tre meters avstånd. | Klockan och fartygsinformationen bedöms mot läsbarhetsmålen, även med två fartyg och tidsrad. |
-| A20 | Mät batteritid vid dokumenterade driftförhållanden. | Minst en månads drift på en laddning är acceptabelt; längre batteritid eftersträvas. |
-| A21 | Visa samtliga 144 kombinationer av femminutersuttryck och timme. | Rätt överbild och timbild väljs, inklusive byte till nästa timme från minut 25 och runt tolv; inledande versal och avslutande punkt finns i bildtexten. |
-| A22 | Visa klocktext i fyra gråtoner. | Alla 144 uttryck använder 242 pixlar, två fasta rader och minst 15 pixlars marginal. Gråtoner och läsbarhet kontrolleras på faktisk hårdvara. |
-| A23 | Bygg och installera rastertypsnittsklockan via USB. | Texten ersätter bilderna och sparade inställningar finns kvar; texten kräver ingen extern tjänst under drift. |
-| A24 | Tillför ankrat fartyg (status 1), fartyg med 0 knop och status 0 samt fartyg med okänd status. | Ankrat fartyg visas och räknas aldrig; 0 knop eller okänd status utesluter inte i sig ett fartyg. Byte bort från ankrat följer övriga urvalsregler. |
-| A25 | Hämta Pelyr-snapshot och källregister. | Uppgifter hämtas utan strömlyssning, sparade uppgifter används enligt avsnitt 3, och alla tillämpliga källangivelser visas. |
-| A26 | Visa ett och två fartyg med å, ä, ö, långa namn, många eller få uppgifter samt samtliga felindikatorer. | Inga rader överlappar, namn kapas med ellips, okända rader saknas, footer har eget utrymme och statusindikatorer ligger helt innanför skärmen. |
+Datortester täcker fartygsurval, SVEA-undantag, ankringsfilter, inställningar, dag/nattschema, RC-matematik, ETA, hamnnamn och portalens formulär med simulerade radio-/webb-/NVS-anrop. Samtliga 144 klockuttryck har kontrollerats med ritbiblioteket mot bredd, fasta rader och marginaler. Lösenordsradbrytning har kontrollerats med upp till 63 tecken. Simulerade tester ersätter inte hårdvaruprov.
 
-| A27 | Tillför SVEA, svea med omgivande mellanslag, och SVEABORG. | SVEA tillåts bara i första presentationen efter omstart, aldrig om ankrad; från nästa schemauppdatering visas eller räknas SVEA inte. SVEABORG omfattas av vanliga urvalsregler. |
-| A28 | Visa källangivelsen. | Texten är skalad 1:2 jämfört med 0.2.0, komplett och placerad utan marginal längst ner till höger. |
+Vid installation och fortsatt drift ska följande kontrolleras:
 
-| A29 | Byt parametrar på den skyddade sidan; lämna hemlighetsfält tomma, försök ogiltiga värden och starta om. | Giltiga värden sparas; hemligheter behålls och visas inte. Ogiltiga värden sparas inte. Nya inställningar överlever omstart. |
+| Kontroll | Förväntat resultat |
+| --- | --- |
+| Bygge och USB-installation | Plattformen bygger projektet; lokala hemligheter och sparade inställningar behålls utan flashradering. |
+| Klocka | Alla 144 uttryck har rätt timme, radbrytning, 242-pixlarsstorlek och minst 15 pixlars marginal. |
+| Fartyg | Noll, ett och flera fartyg ger rätt läge och närmaste urval. Ankrade och tidsutgångna fartyg räknas inte. |
+| SVEA | Tillåts bara i första presentationen efter omstart, med ankringsfiltret kvar. |
+| Presentation | Svenska bokstäver, fart/kurs, hamn, ETA och attribution är läsbara utan överlapp. Saknade uppgifter lämnar inga tomrader. |
+| Konfigurering | Skyddat nätverk och synligt lösenord; sparande och omstart fungerar. Fönstret stänger vid fryst sluttid även med ansluten klient. Bandet försvinner vid nästa bild. |
+| Fel och återhämtning | Wi-Fi-, AIS- och NTP-fel får rätt symbol och återförsök. Okänd tid visas som text. |
+| Schema och precision | Dag/natt, försprång, sommar-/vintertid och RC-kalibrering följer inställningarna. Väckningsprecision mäts. |
+| Längre drift | Trafik, gammal position, minnesgränser, nätverksbudget och återgång till dvala kontrolleras under verkliga förhållanden. |
 
-## 11. Öppna frågor och teknisk verifiering
-
-- Positionen är nu angiven av användaren. Verifiera radie och avståndsberäkning mot denna position och faktisk trafik.
-- Verifiera TRMNL (OG):s processor, minne, displaydrivrutin, RC-tidbas, dvala, beständiga lagring, knappar och möjlighet till egen firmware via USB.
-- Verifiera att lokal Wi-Fi-konfigurering och aktivering via knapp är möjliga på hårdvaran.
-- Verifiera Pelyrs HTTPS-hämtning, CA-verifiering, minnesåtgång, källangivelse och tidsbudget på displayen. Tolka inte frånvaro i en snapshot som ett bevis på geografiskt utträde. Hantering av gammal position och begränsat lokalt fartygsminne måste verifieras över längre drift.
-- Identifiera eventuella kostnadsfria kompletterande källor, särskilt för DWT, faktisk last, avgångshamn och avgångstid. Tillgängligheten är inte garanterad.
-- Fastställ tillåtna värden för försprång, nattintervall, visningstidsgräns och hämtningstidsgräns. Försprång och tidig visning måste kunna förenas med minst fem minuter mellan skärmuppdateringar och byten mellan dag och natt.
-- Fastställ hur mycket tidigare displayen behöver vakna för nätverksanslutning och datahämtning samt hur RC-kalibreringen mäts i praktiken.
-- Verifiera att prioriterade fartygsuppgifter och tidsraden ryms med läsbar text, särskilt med två fartyg. Detaljerad prioritering om inte ens dessa uppgifter ryms är ännu inte beslutad.
-- Fastställ testförhållanden för batteritid och läsbarhet och verifiera målen på faktisk hårdvara.
-
-### Bildbaserat klockläge: återstående verifiering
-
-- Verifiera rätt fyrgråtonsprofil på användarens TRMNL OG (2-bit), kontrast, uppdateringstid, minnesmarginal och batteriförbrukning. Datorverifierade bildfiler och bildkod ersätter inte hårdvarutest.
-
-
-Version 0.3.0 har datortestats för urval, inställningsgränser, schema och portalens formulär med simulerade radio-/webb-/NVS-anrop. Fullständigt ESP32-bygge, verklig NVS-lagring, anslutning och portalens avstängning måste fortfarande verifieras på användarens display. Batterimätning och sommartidsprov är uppskjutna enligt användarens önskemål.
-
-Version 0.3.1 visar en kort startbild före första hämtningen, reserverar skärmminnet före TLS och öppnar fortfarande konfigurering efter misslyckad skärmallokering. Rapporterad utebliven start i 0.3.0 utreds; minnesorsaken är en hypotes som behöver verifieras på displayen.
-
-Version 0.3.2 använder en 2 MiB factory-app i stället för standardens 1,25 MiB OTA-app, eftersom den verkliga uppladdade binären överskred den gamla partitionen. NVS-adress och storlek behålls. USB-installation används fortsatt; OTA ingår inte. Bootproblemet ska verifieras efter uppdatering av partitionstabellen.
-
-Version 0.3.3 behåller skärmbufferten genom konfigureringen så att den inte behöver återallokeras efter nätverkets stängning. Noteringen om ytterligare fartyg visas uppe till höger för att ge den större klockraden utrymme. Kvarliggande startbild i 0.3.2 behöver verifieras efter ändringen; återallokering är en misstänkt orsak, inte en bekräftad diagnos.
-
-### Beslut för AIS-presentation, version 0.3.4
-
-- Djupgående tas bort från presentationen.
-- Fart och kurs visas på samma rad utan rubriker: 11.6 knop - 097°. Saknad uppgift utelämnas.
-- Destinationshamn visas utan Till-prefix; Norrköping ska också visas. Ingen avgångshamn visas eller härleds eftersom Pelyr inte erbjuder ett sådant fält.
-- UN/LOCODE-koder kompletteras från lokalt hamnregister med namn och engelskt landnamn: SENRK - Norrköping, Sweden; DEKEL - Kiel, Germany. Okänd kod/fritext behålls. Hamntext får två rader med ellips på för lång andra rad.
-- ETA prioriteras före fartygstyp och visas exempelvis ETA: 16 oktober 14:30, utan årtal, i svensk lokal tid. AIS-fältet är månad/dag/tid i UTC. Året väljs internt genom närmaste giltiga datum relativt statiska postens mottagningstid, bland mottagningsåret och dess grannår. Saknad/ogiltig ETA eller mottagningstid utelämnas; passerad giltig rapporterad ETA kan visas.
-- Källangivelse för statiska uppgifter krävs även om enbart ETA visas.
-
-Dessa presentationsbeslut ersätter äldre önskemål om avgångshamn och djupgående i avsnitt 4 och 8. Hamnregister: UNECE UN/LOCODE 2024-2 via datasets/un-locode, ODC PDDL 1.0. 17 520 hamnposter. Datortester för ETA, årsskifte, UTC/lokal datumgräns, vinter-/sommartid, saknade/ogiltiga värden, Norrköping/Kiel och layout är godkända. Hårdvarutest återstår.
-
-Version 0.3.5 inför RC-timerkalibrering och direkt uppdatering efter hämtning. Kalibreringen kräver betrodd NTP-tid både före dvala och vid aktuell väckning. Ogiltigt eller uteblivet prov behåller korrigeringen och förfallen kalibrering provas igen. Sovtider under 30 sekunder och faktorer utanför 0,8–1,2 används inte för ny kalibrering. esp_timer börjar i tidig appstart; bootloaderns korta uppstartstid kan påverka mätningen något och ska verifieras på hårdvaran. Faktor och senaste kalibrering behålls i RTC-minne men återställs vid omstart. Datorprov för kalibreringsmatematiken, schemavalideringen och portalsparandet är godkända; fullständigt ESP32-bygge, ±10-sekundersmålet och energibesparingen återstår att verifiera på displayen.
-
-
-### Release 0.3.6 – Gloucester på fartygssidan
-
-Användarens GLECB.TTF (Gloucester MT Extra Condensed Regular) har rasteriserats för klockuttrycken med 28 tecken, fyra gråtoner och kerning. Originalfilen publiceras inte. Fem över halv tolv upptar 742 pixlar; den bredaste frasen Fem över halv elva upptar 756 pixlar. Alla 144 kombinationer ryms inom 760 pixlar, utan att kortare fraser får annan storlek. Fartygssidans tidsrad saknar avslutande punkt. Huvudklockans färdiga bilder behåller sin befintliga form och punkt.
-
-Klockbandet reserverar y=316–453. Fartygsinformation har högst fem rader ovanför bandet, baslinjer 136, 176, 216, 256 och 296. Längd/bredd hålls på en rad, med mindre typsnitt om det behövs. Hamn får högst två rader. ETA visas när giltig och prioriteras före fartygstyp; sekundär information som inte får plats utelämnas. Källangivelsen är fortfarande komplett, i halv storlek, utan marginal nederst till höger. Kolumnavdelaren slutar ovanför klockbandet.
-
-Detta ersätter tidigare krav på att fartygssidans klocktext ska vara lika stor som fartygsnamnet. Ingen ändring görs i NTP, RC-kalibrering, portal eller fartygsurval. Datortester med riktiga typsnitt och minneskontroll är godkända; fullständigt ESP32-bygge och kontroll på displayen återstår. Uppdatering från 0.3.5 kräver endast main.cpp och den nya gloucester_clock.h.
-
-
-### Release 0.3.7 – centrerad klockrad
-
-Klocktexten på fartygssidan ska centreras horisontellt på hela skärmen, efter synlig pixelbredd. Detta ersätter tidigare vänsterställning och fasta 20-pixlarsmarginal. Samma Gloucester-storlek och baslinje 430 behålls för alla uttryck och för ett/två fartyg. Vid udda bredd får marginalerna skilja en pixel. Huvudklockans färdiga bilder påverkas inte.
-
-### Release 0.3.8 – begripliga statusindikatorer
-
-Oförändrad yta 24×24 pixlar. Vänster hörn: WIFI och överstrukna radiovågor vid misslyckad Wi-Fi-anslutning; AIS och varningstriangel vid misslyckad fartygshämtning/presentation trots anslutning och betrodd tid. Höger hörn: TID och klockvarning vid utebliven NTP-synkronisering. Om flera funktioner fallerar kan båda hörnen markeras. AIS markeras inte när NTP är det enda kända felet och fartygshämtning inte kunde påbörjas. Små rasterbokstäver ersätter beroende av fontens baslinje. Tidigare gemensamma nätverkssymbol ersätts av dessa särskilda tillstånd. Inga ändringar i klockbilder, kalibrering eller uppdateringsschema.
-
-
-### Release 0.3.9 – textklocka och synligt konfigurationslösenord
-
-Avsnitt 4.2 ersätter tidigare bildkrav. Klockläget renderar två rader Gloucester med 242-pixlars storlek, 15-pixlars minsta marginal och fasta baslinjer 201/426. Alla 144 uttryck och lösenordsradbrytning upp till 63 tecken har datortestats med ritbiblioteket. Startbildens nätverksband visar konfigurationslösenordet tills nästa ordinarie bild. Endast detta tillfälliga nätverks lösenord visas. Fullständigt ESP32-bygge, fysisk läsbarhet och kontroll av att bandet försvinner vid övergången återstår. Äldre releaseavsnitt nedan/ovan beskriver respektive historiska version, inte det nya bildfria klockläget.
-
-
-### Release 0.3.10 – översta klockraden sänks 10 pixlar
-
-Godkänd förhandsvisning införs i klockläget: första baslinjen ändras från 201 till 211. Andra baslinjen är oförändrad, 426. Samma 242-pixlarsstorlek, kerning, centrering, radbrytning och minst 15 pixlars kantmarginal behålls. Ingen annan funktion ändras. Versionsmärkning och dokumentation uppdateras. Alla 144 uttryck har datortestats; ESP32-bygge och hårdvaruprov återstår.
+Aktuell läsbarhet har godkänts av användaren. Trafikprov med fler passerande fartyg, energimätning och väckningsprecision behöver fortsatt verifiering. Batteritid är ett mätmål, inte en garanti; en månads batteridrift är acceptabel som målsättning. Batterivarning, batterimätning, fabriksåterställning och separat knappaktivering av konfigureringen är inte implementerade. Inga utfästelser om displayens livslängd eller partiella uppdateringar ingår.

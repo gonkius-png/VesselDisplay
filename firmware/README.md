@@ -1,7 +1,7 @@
-# VesselDisplay firmware
+# Installationspaket
 
-Senast: [VesselDisplay-Pelyr-0.3.10.zip](VesselDisplay-Pelyr-0.3.10.zip).
+[VesselDisplay-Pelyr-0.3.10.zip](VesselDisplay-Pelyr-0.3.10.zip) innehåller projektets aktuella källkod, bygginställningar, dokumentation och underlag för lokalt bygge i PlatformIO.
 
-Endast klocklägets översta rad sänks 10 pixlar. Storlek och nedersta rad behålls. Från 0.3.9: ersätt src/clock_text.h och src/main.cpp (versionsmärkning). Behåll övriga filer och lokala lösenord/nycklar. Se [installationsanvisningen](../README.md).
+Det är ett källkodspaket, inte en färdig binär. Lokala API-nycklar, lösenord och originalfont ingår inte. Behåll `include/secrets.h` och `include/config_password.h` i ditt projekt.
 
-Alla 144 uttryck är datortestade. ESP32-bygge och hårdvaruprov återstår i VS Code.
+Följ [installationsanvisningen](../README.md) och läs [specifikationen](../SPECIFIKATION.md). Programversionen är 0.3.10.
