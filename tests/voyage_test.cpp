@@ -1,4 +1,5 @@
 #include <cassert>
+#include "../src/destination_format.h"
 #include <cstdio>
 #include <cstdlib>
 #include "../src/eta_format.h"
@@ -19,6 +20,12 @@ int main(){
  auto p=findPort("SENRK");assert(p && !strcmp(reinterpret_cast<const char*>(PORT_NAMES+p->offset),"Norrköping"));
  p=findPort("DEKEL");assert(p && !strcmp(reinterpret_cast<const char*>(PORT_NAMES+p->offset),"Kiel") && !strcmp(PORT_COUNTRIES[p->country],"Germany"));
  assert(!findPort("XXXXX"));
+ assert(destinationText("SENRK")=="SENRK - Norrköping, Sweden");
+ assert(destinationText(" se nrk ")=="SENRK - Norrköping, Sweden");
+ assert(destinationText("SENRK>SEGVX")=="SEGVX - Gävle, Sweden");
+ assert(destinationText(" se nrk > se gvx ")=="SEGVX - Gävle, Sweden");
+ assert(destinationText("SEGVX>SENRK")=="SENRK - Norrköping, Sweden");
+ for(const char* raw:{"SENRK>XXXXX","XXXXX>SEGVX","SENRK>SEGVX>DEKEL","SENRK>>SEGVX","SENRK>",">SEGVX","SENRK-SEGVX","FOR ORDERS",""})assert(destinationText(raw)==raw);
  assert(sizeof(Ship)*MAX_SHIPS+8*(8+160)<7200);
- puts("Voyage OK: ETA Swedish dates, UTC/local and year rollover, DST, invalid/missing values; Norrköping/Kiel lookup; RTC size");
+ puts("Voyage OK: ETA Swedish dates, UTC/local and year rollover, DST, invalid/missing values; Norrköping/Kiel lookup, route destination and free-text fallback; RTC size");
 }

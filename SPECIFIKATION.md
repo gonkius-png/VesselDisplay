@@ -1,6 +1,6 @@
 # Specifikation för VesselDisplay
 
-Datum: 20 oktober 2026. Programversion: **0.3.10**.
+Datum: 23 oktober 2026. Programversion: **0.3.11**.
 
 ## 1. Syfte och omfattning
 
@@ -56,7 +56,7 @@ Informationsdelen har högst fem rader, med baslinjerna 136, 176, 216, 256 och 2
 
 1. Längd och bredd i meter på samma rad, med mindre text vid behov.
 2. Fart och kurs på samma rad utan rubriker, exempelvis **11.6 knop - 097°**. Om bara den ena finns visas den ensam. Noll knop är giltigt.
-3. Destinationshamn utan ”Till:”. En känd UN/LOCODE kompletteras med hamnnamn och engelskt landnamn, exempelvis **SENRK - Norrköping, Sweden** eller **DEKEL - Kiel, Germany**. Norrköping visas som alla andra hamnar. Okänd kod och fritext behålls utan gissningar. Hamnen får högst två rader; för lång andra rad avslutas med ellips.
+3. Destinationshamn utan ”Till:”. En känd UN/LOCODE kompletteras med hamnnamn och engelskt landnamn, exempelvis **SENRK - Norrköping, Sweden** eller **DEKEL - Kiel, Germany**. Norrköping visas som alla andra hamnar. En färdväg med exakt två registrerade hamnkoder åtskilda av `>` tolkas som avgång och destination; den högra koden visas med sitt hamnnamn. Exempel: `SENRK>SEGVX` och `SE NRK > SE GVX` ger **SEGVX - Gävle, Sweden**. Små bokstäver och mellanslag accepteras. Andra format, okända koder och övrig fritext behålls utan gissningar. Hamnen får högst två rader; för lång andra rad avslutas med ellips.
 4. Giltig ETA, exempelvis **ETA: 16 oktober 14:30**, utan årtal och i svensk lokal tid.
 5. Fartygstyp på svenska när plats återstår. ETA prioriteras före fartygstyp.
 

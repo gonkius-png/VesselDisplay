@@ -20,12 +20,13 @@
 #include "pelyr_ca.h"
 #include "config_portal.h"
 #include "port_names.h"
+#include "destination_format.h"
 #include "eta_format.h"
 #include "rc_clock.h"
 #include "gloucester_clock.h"
 #include "status_icons.h"
 
-// VesselDisplay 0.3.10: Gloucester-klocka och Pelyr HTTPS.
+// VesselDisplay 0.3.11: Gloucester-klocka och Pelyr HTTPS.
 BBEPAPER display;
 static uint8_t* screenBuffer=nullptr;
 RTC_DATA_ATTR RcClock rcClock;
@@ -383,20 +384,6 @@ static String shipType(uint8_t type)
         case 51:return "Sjöräddningsfartyg";default:return "AIS-typ "+String(type);}
 }
 
-static String destinationText(const char* raw)
-{
-    String original=raw;original.trim();String code;
-    for(unsigned i=0;i<original.length();i++){
-        char c=original[i];if(c==' ')continue;
-        if(c>='a' && c<='z')c-=32;code+=c;
-    }
-    // Fritext behålls; inga hamnar eller resor gissas från flera koder.
-    const PortEntry* port=code.length()==5?findPort(code.c_str()):nullptr;
-    if(!port)return original;
-    const char* name=reinterpret_cast<const char*>(PORT_NAMES+port->offset);
-    return code+" - "+String(name)+", "+PORT_COUNTRIES[port->country];
-}
-
 // Fem informationsrader ovanför Gloucester-bandet (y=316..453).
 constexpr int SHIP_INFO_FIRST=136,SHIP_INFO_STEP=40,SHIP_INFO_LAST=296;
 static void informationLine(const String& text,int x,int y,int width)
@@ -624,7 +611,7 @@ static void scheduleSleep()
 void setup()
 {
     Serial.begin(115200);
-    Serial.println("VesselDisplay 0.3.10 startar");
+    Serial.println("VesselDisplay 0.3.11 startar");
     bootMillis=millis();int64_t rawClock=clockUs();
     bool timedWake=esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_TIMER;timerWake=timedWake;
     if(!timedWake){
@@ -641,7 +628,7 @@ void setup()
         // Reservera den stora sammanhängande bufferten före TLS/Wi-Fi.
         if(initDisplay()){
             display.fillScreen(BBEP_GRAY3);
-            line("VesselDisplay 0.3.10",30,180,740,Roboto_Black_24);
+            line("VesselDisplay 0.3.11",30,180,740,Roboto_Black_24);
             line("Startar och hämtar tid och fartyg …",30,240,740);
             display.writePlane(PLANE_BOTH);
             display.refresh(REFRESH_FULL,true);display.sleep(DEEP_SLEEP);

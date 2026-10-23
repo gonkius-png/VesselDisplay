@@ -7,7 +7,7 @@ Tester körs med en lokal C++17-kompilator. De ändrar inte firmware eller enhet
 | `tracker_test.cpp` | Fartygsurval, radie, vistelsetid, namn- och ankringsfilter. |
 | `settings_test.cpp` | Inställningsgränser, schema och konfigurationsfönster. |
 | `rc_clock_test.cpp` | Timerkorrektion, kalibreringsintervall och ogiltiga prover. |
-| `voyage_test.cpp` | ETA, tidszon och hamnregister. |
+| `voyage_test.cpp` | ETA, tidszon, hamnregister och tolkning av destination/färdväg. |
 | `portal_test.cpp` | Formulär, validering och sparande med simulerade webb-/radio-/NVS-anrop. |
 
 Exempel, från projektets huvudmapp med g++ installerat:

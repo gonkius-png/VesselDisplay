@@ -1,16 +1,18 @@
 # VesselDisplay
 
-**Version 0.3.10 · TRMNL OG · 800 × 480 pixlar · fyra gråtoner**
+**Version 0.3.11 · TRMNL OG · 800 × 480 pixlar · fyra gråtoner**
 
 VesselDisplay visar svensk klocktext och information om de närmaste fartygen i Bråviken. Allt körs på displayens ESP32-C3. Den hämtar tid via NTP och fartygsuppgifter via Pelyr, utan separat server eller TRMNL:s molntjänst.
 
 Klockan använder Gloucester i två centrerade rader. Fartyg inom den inställda radien visas med namn, tillgängliga mått, fart/kurs, destinationshamn och ETA. Ankrade fartyg filtreras bort. SVEA tillåts bara i första presentationen efter omstart, för funktionskontroll.
 
 - [Specifikation](SPECIFIKATION.md)
-- [Källkodspaket 0.3.10](https://github.com/gonkius-png/VesselDisplay/blob/main/firmware/VesselDisplay-Pelyr-0.3.10.zip)
+- [Källkodspaket 0.3.11](https://github.com/gonkius-png/VesselDisplay/blob/main/firmware/VesselDisplay-Pelyr-0.3.11.zip)
 - [Förhandsvisningar](previews/README.md)
 
 ## Installera i VS Code på Windows
+
+Vid uppdatering av ett fungerande projekt: ersätt `src/main.cpp` och lägg till `src/destination_format.h`. Behåll övriga filer och dina lokala hemligheter. Destinationer som `SENRK>SEGVX` och `SE NRK > SE GVX` visas som `SEGVX - Gävle, Sweden`.
 
 1. Installera VS Code och tillägget **PlatformIO IDE**.
 2. Ladda ner ZIP-paketet med länken ovan och packa upp det. Öppna projektmappen som innehåller `platformio.ini` via **File → Open Folder**. Bekräfta **Trust** för projektmappen.
